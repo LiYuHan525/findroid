@@ -16,7 +16,7 @@ permissions:
 
 jobs:
   release-apk:
-    name: Build & Release APK
+    name: Build & Release APK (arm64-v8a)
     runs-on: ubuntu-26.04
     steps:
       - name: Checkout repository
@@ -31,8 +31,23 @@ jobs:
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v6
 
-      - name: Build Phone Debug APKs
-        run: ./gradlew :app:phone:assembleLibreDebug
+      - name: Build Phone Release APK
+        run: ./gradlew :app:phone:assembleLibreRelease
+
+      - name: Sign arm64-v8a Release APK
+        run: |
+          keytool -genkeypair -v -keystore release.jks -keyalg RSA -keysize 2048 -validity 10000 \
+            -alias findroid -storepass android -keypass android -dname "CN=Findroid,O=Findroid,C=US"
+          APKSIGNER=$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -n 1)
+          APK_IN=$(ls ./app/phone/build/outputs/apk/libre/release/*arm64-v8a*.apk | head -n 1)
+          "$APKSIGNER" sign \
+            --ks release.jks \
+            --ks-key-alias findroid \
+            --ks-pass pass:android \
+            --key-pass pass:android \
+            --out ./app/phone/build/outputs/apk/libre/release/findroid-arm64-v8a-release.apk \
+            "$APK_IN"
+          ls -lh ./app/phone/build/outputs/apk/libre/release/findroid-arm64-v8a-release.apk
 
       - name: Determine release tag
         id: tag
@@ -45,10 +60,10 @@ jobs:
             echo "tag=apk-${{ github.run_number }}" >> "$GITHUB_OUTPUT"
           fi
 
-      - name: Create GitHub Release with APKs
+      - name: Create GitHub Release with APK
         uses: softprops/action-gh-release@v3
         with:
           tag_name: ${{ steps.tag.outputs.tag }}
           name: Findroid Phone APK (${{ steps.tag.outputs.tag }})
           fail_on_unmatched_files: true
-          files: ./app/phone/build/outputs/apk/libre/debug/phone-libre-*.apk
+          files: ./app/phone/build/outputs/apk/libre/release/findroid-arm64-v8a-release.apk
