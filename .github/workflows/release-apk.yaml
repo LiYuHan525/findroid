@@ -35,16 +35,31 @@ jobs:
         run: ./gradlew :app:phone:assembleLibreRelease
 
       - name: Sign arm64-v8a Release APK
+        env:
+          KEYSTORE_BASE64: ${{ secrets.RELEASE_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.RELEASE_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.RELEASE_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.RELEASE_KEY_PASSWORD }}
         run: |
-          keytool -genkeypair -v -keystore release.jks -keyalg RSA -keysize 2048 -validity 10000 \
-            -alias findroid -storepass android -keypass android -dname "CN=Findroid,O=Findroid,C=US"
+          if [ -n "$KEYSTORE_BASE64" ]; then
+            echo "$KEYSTORE_BASE64" | base64 -d > release.jks
+            ALIAS="$KEY_ALIAS"
+            KS_PASS="$KEYSTORE_PASSWORD"
+            KEY_PASS="$KEY_PASSWORD"
+          else
+            keytool -genkeypair -v -keystore release.jks -keyalg RSA -keysize 2048 -validity 10000 \
+              -alias findroid -storepass android -keypass android -dname "CN=Findroid,O=Findroid,C=US"
+            ALIAS="findroid"
+            KS_PASS="android"
+            KEY_PASS="android"
+          fi
           APKSIGNER=$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -n 1)
           APK_IN=$(ls ./app/phone/build/outputs/apk/libre/release/*arm64-v8a*.apk | head -n 1)
           "$APKSIGNER" sign \
             --ks release.jks \
-            --ks-key-alias findroid \
-            --ks-pass pass:android \
-            --key-pass pass:android \
+            --ks-key-alias "$ALIAS" \
+            --ks-pass "pass:$KS_PASS" \
+            --key-pass "pass:$KEY_PASS" \
             --out ./app/phone/build/outputs/apk/libre/release/findroid-arm64-v8a-release.apk \
             "$APK_IN"
           ls -lh ./app/phone/build/outputs/apk/libre/release/findroid-arm64-v8a-release.apk

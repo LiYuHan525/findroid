@@ -110,6 +110,8 @@ interface JellyfinRepository {
 
     suspend fun markAsUnplayed(itemId: UUID)
 
+    suspend fun deleteItem(itemId: UUID)
+
     fun getBaseUrl(): String
 
     suspend fun updateDeviceName(name: String)

@@ -11,8 +11,10 @@ import dev.jdtech.jellyfin.settings.domain.AppPreferences
 import java.util.UUID
 import javax.inject.Inject
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.jellyfin.sdk.model.api.PersonKind
@@ -27,6 +29,9 @@ constructor(
 ) : ViewModel() {
     private val _state = MutableStateFlow(MovieState())
     val state = _state.asStateFlow()
+
+    private val eventsChannel = Channel<MovieEvent>()
+    val events = eventsChannel.receiveAsFlow()
 
     lateinit var movieId: UUID
 
@@ -105,6 +110,18 @@ constructor(
                 viewModelScope.launch {
                     repository.unmarkAsFavorite(movieId)
                     loadMovie(movieId)
+                }
+            }
+            is MovieAction.DeleteMovie -> {
+                viewModelScope.launch {
+                    _state.emit(_state.value.copy(isDeleting = true))
+                    try {
+                        repository.deleteItem(movieId)
+                        eventsChannel.send(MovieEvent.Deleted)
+                    } catch (e: Exception) {
+                        _state.emit(_state.value.copy(isDeleting = false))
+                        eventsChannel.send(MovieEvent.DeleteError(e.localizedMessage))
+                    }
                 }
             }
             else -> Unit

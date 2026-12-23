@@ -22,6 +22,9 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -43,10 +46,13 @@ import dev.jdtech.jellyfin.core.presentation.downloader.DownloaderViewModel
 import dev.jdtech.jellyfin.core.presentation.dummy.dummyMovie
 import dev.jdtech.jellyfin.core.presentation.dummy.dummyVideoMetadata
 import dev.jdtech.jellyfin.film.presentation.movie.MovieAction
+import dev.jdtech.jellyfin.film.presentation.movie.MovieEvent
 import dev.jdtech.jellyfin.film.presentation.movie.MovieState
 import dev.jdtech.jellyfin.film.presentation.movie.MovieViewModel
+import dev.jdtech.jellyfin.models.isDownloaded
 import dev.jdtech.jellyfin.presentation.film.components.ActorsRow
 import dev.jdtech.jellyfin.presentation.film.components.AmaneDetailBadges
+import dev.jdtech.jellyfin.presentation.film.components.DeleteMovieDialog
 import dev.jdtech.jellyfin.presentation.film.components.ExtraInfoText
 import dev.jdtech.jellyfin.presentation.film.components.InfoText
 import dev.jdtech.jellyfin.presentation.film.components.ItemButtonsBar
@@ -84,6 +90,27 @@ fun MovieScreen(
     LaunchedEffect(true) { viewModel.loadMovie(movieId = movieId) }
 
     LaunchedEffect(state.movie) { state.movie?.let { movie -> downloaderViewModel.update(movie) } }
+
+    ObserveAsEvents(viewModel.events) { event ->
+        when (event) {
+            is MovieEvent.Deleted -> {
+                state.movie?.let { movie ->
+                    if (movie.isDownloaded()) {
+                        downloaderViewModel.onAction(DownloaderAction.DeleteDownload(movie))
+                    }
+                }
+                navigateBack()
+            }
+            is MovieEvent.DeleteError -> {
+                Toast.makeText(
+                        context,
+                        event.message ?: context.getString(CoreR.string.error_loading_data),
+                        Toast.LENGTH_SHORT,
+                    )
+                    .show()
+            }
+        }
+    }
 
     ObserveAsEvents(downloaderViewModel.events) { event ->
         when (event) {
@@ -144,6 +171,8 @@ private fun MovieScreenLayout(
     val paddingBottom = safePadding.bottom + MaterialTheme.spacings.default
 
     val scrollState = rememberScrollState()
+    val isOfflineMode = LocalOfflineMode.current
+    var deleteMovieDialogOpen by remember { mutableStateOf(false) }
 
     Box(modifier = Modifier.fillMaxSize()) {
         state.movie?.let { movie ->
@@ -253,6 +282,12 @@ private fun MovieScreenLayout(
                         onDownloadDeleteClick = {
                             onDownloaderAction(DownloaderAction.DeleteDownload(movie))
                         },
+                        onDeleteFromServerClick =
+                            if (movie.canDelete && !isOfflineMode && !state.isDeleting) {
+                                { deleteMovieDialogOpen = true }
+                            } else {
+                                null
+                            },
                         modifier = Modifier.fillMaxWidth(),
                     )
                     Spacer(Modifier.height(MaterialTheme.spacings.small))
@@ -310,6 +345,16 @@ private fun MovieScreenLayout(
             onBackClick = { onAction(MovieAction.OnBackClick) },
             onHomeClick = { onAction(MovieAction.OnHomeClick) },
         )
+
+        if (deleteMovieDialogOpen) {
+            DeleteMovieDialog(
+                onDelete = {
+                    deleteMovieDialogOpen = false
+                    onAction(MovieAction.DeleteMovie)
+                },
+                onDismiss = { deleteMovieDialogOpen = false },
+            )
+        }
     }
 }
 

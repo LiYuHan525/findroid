@@ -29,13 +29,20 @@ fun BaseItemDto.toFindroidImages(jellyfinRepository: JellyfinRepository): Findro
                 .build()
         }
     val backdrop =
-        backdropImageTags?.firstOrNull()?.let { tag ->
+        imageTags?.get(ImageType.THUMB)?.let { tag ->
             baseUrl
                 .buildUpon()
-                .appendEncodedPath("items/$id/Images/${ImageType.BACKDROP}/0")
+                .appendEncodedPath("items/$id/Images/${ImageType.THUMB}")
                 .appendQueryParameter("tag", tag)
                 .build()
         }
+            ?: backdropImageTags?.firstOrNull()?.let { tag ->
+                baseUrl
+                    .buildUpon()
+                    .appendEncodedPath("items/$id/Images/${ImageType.BACKDROP}/0")
+                    .appendQueryParameter("tag", tag)
+                    .build()
+            }
     val logo =
         imageTags?.get(ImageType.LOGO)?.let { tag ->
             baseUrl

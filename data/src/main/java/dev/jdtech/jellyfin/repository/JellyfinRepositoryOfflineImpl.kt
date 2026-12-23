@@ -295,6 +295,8 @@ class JellyfinRepositoryOfflineImpl(
         }
     }
 
+    override suspend fun deleteItem(itemId: UUID) = Unit
+
     override fun getBaseUrl(): String {
         return ""
     }

@@ -15,5 +15,6 @@ data class MovieState(
     val thumbTag: String? = null,
     val primaryTag: String? = null,
     val serverBaseUrl: String = "",
+    val isDeleting: Boolean = false,
     val error: Exception? = null,
 )
