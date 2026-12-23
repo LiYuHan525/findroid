@@ -9,6 +9,7 @@ import org.jellyfin.sdk.model.api.ImageType
 data class FindroidImages(
     val primary: Uri? = null,
     val backdrop: Uri? = null,
+    val backdropImageTags: List<String> = emptyList(),
     val logo: Uri? = null,
     val showPrimary: Uri? = null,
     val showBackdrop: Uri? = null,
@@ -66,6 +67,7 @@ fun BaseItemDto.toFindroidImages(jellyfinRepository: JellyfinRepository): Findro
     return FindroidImages(
         primary = primary,
         backdrop = backdrop,
+        backdropImageTags = backdropImageTags.orEmpty(),
         logo = logo,
         showPrimary = showPrimary,
         showBackdrop = showBackdrop,

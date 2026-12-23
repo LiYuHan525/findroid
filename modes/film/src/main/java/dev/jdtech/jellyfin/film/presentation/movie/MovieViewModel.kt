@@ -48,6 +48,8 @@ constructor(
                         director = director,
                         writers = writers,
                         displayExtraInfo = displayExtraInfo,
+                        backdropImageTags = movie.images.backdropImageTags,
+                        serverBaseUrl = repository.getBaseUrl(),
                     ),
                 )
             } catch (e: Exception) {

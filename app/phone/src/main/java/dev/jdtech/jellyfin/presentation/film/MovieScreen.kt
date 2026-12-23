@@ -51,6 +51,7 @@ import dev.jdtech.jellyfin.presentation.film.components.InfoText
 import dev.jdtech.jellyfin.presentation.film.components.ItemButtonsBar
 import dev.jdtech.jellyfin.presentation.film.components.ItemHeader
 import dev.jdtech.jellyfin.presentation.film.components.ItemTopBar
+import dev.jdtech.jellyfin.presentation.film.components.MovieStillsGallery
 import dev.jdtech.jellyfin.presentation.film.components.OverviewText
 import dev.jdtech.jellyfin.presentation.film.components.VideoMetadataBar
 import dev.jdtech.jellyfin.presentation.theme.FindroidTheme
@@ -257,6 +258,15 @@ private fun MovieScreenLayout(
                         genres = movie.genres,
                         director = state.director,
                         writers = state.writers,
+                    )
+                    Spacer(Modifier.height(MaterialTheme.spacings.medium))
+                }
+                if (state.backdropImageTags.isNotEmpty()) {
+                    MovieStillsGallery(
+                        movieId = movie.id,
+                        serverBaseUrl = state.serverBaseUrl,
+                        backdropImageTags = state.backdropImageTags,
+                        contentPadding = PaddingValues(start = paddingStart, end = paddingEnd),
                     )
                     Spacer(Modifier.height(MaterialTheme.spacings.medium))
                 }
