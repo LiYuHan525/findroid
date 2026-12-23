@@ -276,11 +276,17 @@ private fun MovieScreenLayout(
                     }
                     Spacer(Modifier.height(MaterialTheme.spacings.medium))
                 }
-                if (state.backdropImageTags.isNotEmpty()) {
+                if (
+                    state.thumbTag != null ||
+                        state.primaryTag != null ||
+                        state.backdropImageTags.isNotEmpty()
+                ) {
                     MovieStillsGallery(
                         movieId = movie.id,
                         serverBaseUrl = state.serverBaseUrl,
                         backdropImageTags = state.backdropImageTags,
+                        thumbTag = state.thumbTag,
+                        primaryTag = state.primaryTag,
                         contentPadding = PaddingValues(start = paddingStart, end = paddingEnd),
                     )
                     Spacer(Modifier.height(MaterialTheme.spacings.medium))

@@ -36,15 +36,27 @@ import dev.jdtech.jellyfin.core.R as CoreR
 import dev.jdtech.jellyfin.presentation.theme.spacings
 import java.util.UUID
 
+private data class StillImageUrls(
+    val thumbnail: Uri,
+    val original: Uri,
+)
+
 @Composable
 fun MovieStillsGallery(
     movieId: UUID,
     serverBaseUrl: String,
     backdropImageTags: List<String>,
+    thumbTag: String?,
+    primaryTag: String?,
     contentPadding: PaddingValues,
     modifier: Modifier = Modifier,
 ) {
-    if (backdropImageTags.isEmpty() || serverBaseUrl.isBlank()) return
+    if (
+        serverBaseUrl.isBlank() ||
+            (thumbTag == null && primaryTag == null && backdropImageTags.isEmpty())
+    ) {
+        return
+    }
 
     var selectedIndex by rememberSaveable { mutableStateOf<Int?>(null) }
 
@@ -60,35 +72,66 @@ fun MovieStillsGallery(
             else -> 2
         }
 
-    val thumbnailUrls =
-        remember(movieId, serverBaseUrl, backdropImageTags) {
-            backdropImageTags.mapIndexed { index, tag ->
-                buildBackdropImageUrl(
-                    baseUrl = serverBaseUrl,
-                    movieId = movieId,
-                    index = index,
-                    tag = tag,
-                    maxWidth = 600,
-                    quality = 90,
-                )
+    val stillItems =
+        remember(movieId, serverBaseUrl, backdropImageTags, thumbTag, primaryTag) {
+            buildList {
+                val leadImage =
+                    when {
+                        thumbTag != null -> "Items/$movieId/Images/Thumb" to thumbTag
+                        primaryTag != null -> "Items/$movieId/Images/Primary" to primaryTag
+                        else -> null
+                    }
+                if (leadImage != null) {
+                    val (path, tag) = leadImage
+                    add(
+                        StillImageUrls(
+                            thumbnail =
+                                buildItemImageUrl(
+                                    baseUrl = serverBaseUrl,
+                                    encodedPath = path,
+                                    tag = tag,
+                                    maxWidth = 600,
+                                    quality = 90,
+                                ),
+                            original =
+                                buildItemImageUrl(
+                                    baseUrl = serverBaseUrl,
+                                    encodedPath = path,
+                                    tag = tag,
+                                ),
+                        ),
+                    )
+                }
+                backdropImageTags.forEachIndexed { index, tag ->
+                    val path = "Items/$movieId/Images/Backdrop/$index"
+                    add(
+                        StillImageUrls(
+                            thumbnail =
+                                buildItemImageUrl(
+                                    baseUrl = serverBaseUrl,
+                                    encodedPath = path,
+                                    tag = tag,
+                                    maxWidth = 600,
+                                    quality = 90,
+                                ),
+                            original =
+                                buildItemImageUrl(
+                                    baseUrl = serverBaseUrl,
+                                    encodedPath = path,
+                                    tag = tag,
+                                ),
+                        ),
+                    )
+                }
             }
         }
 
-    val originalUrls =
-        remember(movieId, serverBaseUrl, backdropImageTags) {
-            backdropImageTags.mapIndexed { index, tag ->
-                buildBackdropImageUrl(
-                    baseUrl = serverBaseUrl,
-                    movieId = movieId,
-                    index = index,
-                    tag = tag,
-                )
-            }
-        }
+    val thumbnailUrls = remember(stillItems) { stillItems.map { it.thumbnail } }
+    val originalUrls = remember(stillItems) { stillItems.map { it.original } }
 
     Column(modifier = modifier.fillMaxWidth().padding(contentPadding)) {
         Text(
-            text = stringResource(CoreR.string.stills_count, backdropImageTags.size),
+            text = stringResource(CoreR.string.stills_count, stillItems.size),
             style = MaterialTheme.typography.titleMedium,
         )
         Spacer(Modifier.height(MaterialTheme.spacings.small))
@@ -135,10 +178,9 @@ fun MovieStillsGallery(
     }
 }
 
-private fun buildBackdropImageUrl(
+private fun buildItemImageUrl(
     baseUrl: String,
-    movieId: UUID,
-    index: Int,
+    encodedPath: String,
     tag: String,
     maxWidth: Int? = null,
     quality: Int? = null,
@@ -146,7 +188,7 @@ private fun buildBackdropImageUrl(
     val builder =
         Uri.parse(baseUrl)
             .buildUpon()
-            .appendEncodedPath("Items/$movieId/Images/Backdrop/$index")
+            .appendEncodedPath(encodedPath)
             .appendQueryParameter("tag", tag)
     if (maxWidth != null) {
         builder.appendQueryParameter("maxWidth", maxWidth.toString())

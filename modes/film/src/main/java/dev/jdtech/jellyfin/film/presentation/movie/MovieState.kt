@@ -12,6 +12,8 @@ data class MovieState(
     val writers: List<FindroidItemPerson> = emptyList(),
     val displayExtraInfo: Boolean = false,
     val backdropImageTags: List<String> = emptyList(),
+    val thumbTag: String? = null,
+    val primaryTag: String? = null,
     val serverBaseUrl: String = "",
     val error: Exception? = null,
 )

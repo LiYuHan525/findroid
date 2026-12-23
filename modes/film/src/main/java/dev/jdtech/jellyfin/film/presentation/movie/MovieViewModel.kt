@@ -49,6 +49,8 @@ constructor(
                         writers = writers,
                         displayExtraInfo = displayExtraInfo,
                         backdropImageTags = movie.images.backdropImageTags,
+                        thumbTag = movie.images.thumbTag,
+                        primaryTag = movie.images.primaryTag,
                         serverBaseUrl = repository.getBaseUrl(),
                     ),
                 )
