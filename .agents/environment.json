@@ -1,0 +1,3 @@
+{
+  "install": "sed -i '/case \\$- in/,/esac/d' ~/.bashrc 2>/dev/null || true; if [ ! -d /usr/lib/jvm/java-17-openjdk-amd64 ]; then sudo apt-get update -qq && sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -qq openjdk-17-jdk; fi; if [ ! -d \"${ANDROID_HOME:-/opt/android-sdk}/platforms/android-37.1\" ] || [ ! -d \"${ANDROID_HOME:-/opt/android-sdk}/build-tools/37.0.0\" ]; then yes | sdkmanager --licenses >/dev/null 2>&1 || true; sdkmanager \"platforms;android-37.1\" \"build-tools;37.0.0\"; fi; printf 'sdk.dir=%s\\n' \"${ANDROID_HOME:-/opt/android-sdk}\" > local.properties"
+}
