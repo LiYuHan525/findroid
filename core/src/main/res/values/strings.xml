@@ -15,8 +15,12 @@
     <string name="show_stacktrace">Show stacktrace</string>
     <string name="retry">Retry</string>
     <string name="genres">Genres</string>
+    <string name="studios">Studios</string>
+    <string name="tags">Tags</string>
     <string name="director">Director</string>
     <string name="writers">Writers</string>
+    <string name="birthday">Birthday</string>
+    <string name="birthplace">Birthplace</string>
     <string name="cast_amp_crew"><![CDATA[Cast & Crew]]></string>
     <string name="stills_count">Stills (%1$d)</string>
     <string name="seasons">Seasons</string>

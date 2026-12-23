@@ -25,6 +25,7 @@ import dev.jdtech.jellyfin.core.presentation.dummy.dummyEpisode
 import dev.jdtech.jellyfin.core.presentation.dummy.dummyMovie
 import dev.jdtech.jellyfin.models.FindroidEpisode
 import dev.jdtech.jellyfin.models.FindroidItem
+import dev.jdtech.jellyfin.models.FindroidMovie
 import dev.jdtech.jellyfin.models.FindroidSeason
 import dev.jdtech.jellyfin.models.isDownloaded
 import dev.jdtech.jellyfin.presentation.theme.FindroidTheme
@@ -53,6 +54,14 @@ fun ItemCard(
         Surface(shape = MaterialTheme.shapes.small) {
             Box {
                 ItemPoster(item = item, direction = direction)
+                if (item is FindroidMovie) {
+                    AmanePosterBadges(
+                        movie = item,
+                        modifier =
+                            Modifier.align(Alignment.TopStart)
+                                .padding(MaterialTheme.spacings.small),
+                    )
+                }
                 Row(
                     modifier =
                         Modifier.align(Alignment.TopEnd).padding(MaterialTheme.spacings.small),

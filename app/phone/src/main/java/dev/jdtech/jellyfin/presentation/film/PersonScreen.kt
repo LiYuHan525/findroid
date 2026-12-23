@@ -23,6 +23,7 @@ import androidx.compose.material3.adaptive.currentWindowAdaptiveInfo
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -46,6 +47,8 @@ import dev.jdtech.jellyfin.presentation.film.components.Direction
 import dev.jdtech.jellyfin.presentation.film.components.ItemCard
 import dev.jdtech.jellyfin.presentation.film.components.ItemTopBar
 import dev.jdtech.jellyfin.presentation.film.components.OverviewText
+import dev.jdtech.jellyfin.presentation.film.components.PersonMetadataSection
+import dev.jdtech.jellyfin.presentation.film.components.parsePersonOverviewTags
 import dev.jdtech.jellyfin.presentation.theme.FindroidTheme
 import dev.jdtech.jellyfin.presentation.theme.spacings
 import dev.jdtech.jellyfin.presentation.utils.rememberSafePadding
@@ -89,6 +92,8 @@ private fun PersonScreenLayout(state: PersonState, onAction: (PersonAction) -> U
 
     Box(modifier = Modifier.fillMaxSize()) {
         state.person?.let { person ->
+            val parsedOverview =
+                remember(person.overview) { parsePersonOverviewTags(person.overview) }
             Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
                 Spacer(Modifier.height(paddingTop))
                 when {
@@ -109,8 +114,12 @@ private fun PersonScreenLayout(state: PersonState, onAction: (PersonAction) -> U
                                     text = person.name,
                                     style = MaterialTheme.typography.headlineMedium,
                                 )
-                                if (person.overview.isNotBlank()) {
-                                    OverviewText(text = person.overview, maxCollapsedLines = 12)
+                                PersonMetadataSection(person = person)
+                                if (parsedOverview.remainingOverview.isNotBlank()) {
+                                    OverviewText(
+                                        text = parsedOverview.remainingOverview,
+                                        maxCollapsedLines = 12,
+                                    )
                                 }
                             }
                         }
@@ -127,8 +136,15 @@ private fun PersonScreenLayout(state: PersonState, onAction: (PersonAction) -> U
                                 text = person.name,
                                 style = MaterialTheme.typography.headlineMedium,
                             )
-                            if (person.overview.isNotBlank()) {
-                                OverviewText(text = person.overview, maxCollapsedLines = 4)
+                            PersonMetadataSection(
+                                person = person,
+                                modifier = Modifier.fillMaxWidth(),
+                            )
+                            if (parsedOverview.remainingOverview.isNotBlank()) {
+                                OverviewText(
+                                    text = parsedOverview.remainingOverview,
+                                    maxCollapsedLines = 4,
+                                )
                             }
                         }
                     }

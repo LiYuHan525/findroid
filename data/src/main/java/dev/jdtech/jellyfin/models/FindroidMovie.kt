@@ -28,6 +28,8 @@ data class FindroidMovie(
     val productionYear: Int?,
     val endDate: LocalDateTime?,
     val trailer: String?,
+    val studios: List<String> = emptyList(),
+    val tags: List<String> = emptyList(),
     override val unplayedItemCount: Int? = null,
     override val images: FindroidImages,
     override val chapters: List<FindroidChapter>,
@@ -64,6 +66,8 @@ suspend fun BaseItemDto.toFindroidMovie(
         productionYear = productionYear,
         endDate = endDate,
         trailer = remoteTrailers?.getOrNull(0)?.url,
+        studios = studios?.mapNotNull { it.name }.orEmpty(),
+        tags = tags.orEmpty(),
         images = toFindroidImages(jellyfinRepository),
         chapters = toFindroidChapters(),
         trickplayInfo =

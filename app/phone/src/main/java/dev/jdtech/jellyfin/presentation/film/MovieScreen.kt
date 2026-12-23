@@ -46,12 +46,14 @@ import dev.jdtech.jellyfin.film.presentation.movie.MovieAction
 import dev.jdtech.jellyfin.film.presentation.movie.MovieState
 import dev.jdtech.jellyfin.film.presentation.movie.MovieViewModel
 import dev.jdtech.jellyfin.presentation.film.components.ActorsRow
+import dev.jdtech.jellyfin.presentation.film.components.AmaneDetailBadges
 import dev.jdtech.jellyfin.presentation.film.components.ExtraInfoText
 import dev.jdtech.jellyfin.presentation.film.components.InfoText
 import dev.jdtech.jellyfin.presentation.film.components.ItemButtonsBar
 import dev.jdtech.jellyfin.presentation.film.components.ItemHeader
 import dev.jdtech.jellyfin.presentation.film.components.ItemTopBar
 import dev.jdtech.jellyfin.presentation.film.components.MovieStillsGallery
+import dev.jdtech.jellyfin.presentation.film.components.MovieTagsSection
 import dev.jdtech.jellyfin.presentation.film.components.OverviewText
 import dev.jdtech.jellyfin.presentation.film.components.VideoMetadataBar
 import dev.jdtech.jellyfin.presentation.theme.FindroidTheme
@@ -59,6 +61,7 @@ import dev.jdtech.jellyfin.presentation.theme.spacings
 import dev.jdtech.jellyfin.presentation.utils.LocalOfflineMode
 import dev.jdtech.jellyfin.presentation.utils.rememberSafePadding
 import dev.jdtech.jellyfin.utils.ObserveAsEvents
+import java.time.format.DateTimeFormatter
 import java.util.UUID
 import org.jellyfin.sdk.model.api.BaseItemKind
 
@@ -182,7 +185,10 @@ private fun MovieScreenLayout(
                     ) {
                         movie.premiereDate?.let { premiereDate ->
                             Text(
-                                text = premiereDate.year.toString(),
+                                text =
+                                    premiereDate
+                                        .toLocalDate()
+                                        .format(DateTimeFormatter.ISO_LOCAL_DATE),
                                 style = MaterialTheme.typography.bodyMedium,
                             )
                         }
@@ -212,6 +218,8 @@ private fun MovieScreenLayout(
                             }
                         }
                     }
+                    Spacer(Modifier.height(MaterialTheme.spacings.small))
+                    AmaneDetailBadges(movie = movie)
                     Spacer(Modifier.height(MaterialTheme.spacings.small))
                     state.videoMetadata?.let { videoMetadata ->
                         VideoMetadataBar(videoMetadata)
@@ -259,6 +267,13 @@ private fun MovieScreenLayout(
                         director = state.director,
                         writers = state.writers,
                     )
+                    if (movie.studios.isNotEmpty() || movie.tags.isNotEmpty()) {
+                        Spacer(Modifier.height(MaterialTheme.spacings.small))
+                        MovieTagsSection(
+                            studios = movie.studios,
+                            tags = movie.tags,
+                        )
+                    }
                     Spacer(Modifier.height(MaterialTheme.spacings.medium))
                 }
                 if (state.backdropImageTags.isNotEmpty()) {
