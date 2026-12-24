@@ -104,7 +104,7 @@ fun MovieScreen(
             is MovieEvent.DeleteError -> {
                 Toast.makeText(
                         context,
-                        event.message ?: context.getString(CoreR.string.error_loading_data),
+                        event.message ?: "删除失败",
                         Toast.LENGTH_SHORT,
                     )
                     .show()

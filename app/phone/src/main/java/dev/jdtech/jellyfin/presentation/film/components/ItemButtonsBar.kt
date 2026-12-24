@@ -26,7 +26,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.window.core.layout.WindowSizeClass
@@ -186,7 +185,7 @@ fun ItemButtonsBar(
                     FilledTonalIconButton(onClick = onDelete) {
                         Icon(
                             painter = painterResource(CoreR.drawable.ic_trash),
-                            contentDescription = stringResource(CoreR.string.delete_media),
+                            contentDescription = "从服务器删除",
                             tint = MaterialTheme.colorScheme.error,
                         )
                     }
