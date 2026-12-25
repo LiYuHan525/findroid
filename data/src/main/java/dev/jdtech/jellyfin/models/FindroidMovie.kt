@@ -31,6 +31,7 @@ data class FindroidMovie(
     val trailer: String?,
     val studios: List<String> = emptyList(),
     val tags: List<String> = emptyList(),
+    val providerIds: Map<String, String> = emptyMap(),
     override val unplayedItemCount: Int? = null,
     override val images: FindroidImages,
     override val chapters: List<FindroidChapter>,
@@ -70,6 +71,13 @@ suspend fun BaseItemDto.toFindroidMovie(
         trailer = remoteTrailers?.getOrNull(0)?.url,
         studios = studios?.mapNotNull { it.name }.orEmpty(),
         tags = tags.orEmpty(),
+        providerIds =
+            providerIds
+                ?.mapNotNull { (key, value) ->
+                    value?.takeIf { it.isNotBlank() }?.let { key to it }
+                }
+                ?.toMap()
+                .orEmpty(),
         images = toFindroidImages(jellyfinRepository),
         chapters = toFindroidChapters(),
         trickplayInfo =

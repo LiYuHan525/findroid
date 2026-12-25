@@ -132,6 +132,12 @@ class JellyfinRepositoryOfflineImpl(
         }
     }
 
+    override suspend fun getItemsByFilter(
+        tag: String?,
+        studio: String?,
+        genre: String?,
+    ): List<FindroidItem> = emptyList()
+
     override suspend fun getSuggestions(): List<FindroidItem> {
         return emptyList()
     }

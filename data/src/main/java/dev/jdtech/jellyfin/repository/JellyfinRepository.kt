@@ -67,6 +67,12 @@ interface JellyfinRepository {
 
     suspend fun getSearchItems(query: String): List<FindroidItem>
 
+    suspend fun getItemsByFilter(
+        tag: String? = null,
+        studio: String? = null,
+        genre: String? = null,
+    ): List<FindroidItem>
+
     suspend fun getSuggestions(): List<FindroidItem>
 
     suspend fun getResumeItems(): List<FindroidItem>

@@ -23,34 +23,48 @@ import java.time.format.DateTimeFormatter
 
 data class ParsedPersonOverview(
     val tags: List<String>,
+    val aliases: String? = null,
     val remainingOverview: String,
 )
 
 private val PERSON_TAG_REGEX =
-    Regex("^(三围|罩杯|BWH|Measurements|Cup)\\s*[:：]\\s*(.+)$", RegexOption.IGNORE_CASE)
+    Regex("^(身高|三围|罩杯|Height|BWH|Measurements|Cup)\\s*[:：]\\s*(.+)$", RegexOption.IGNORE_CASE)
+
+private val PERSON_ALIAS_REGEX =
+    Regex("^(别名|Alias|Aliases)\\s*[:：]\\s*(.+)$", RegexOption.IGNORE_CASE)
 
 fun parsePersonOverviewTags(overview: String): ParsedPersonOverview {
-    if (overview.isBlank()) return ParsedPersonOverview(emptyList(), "")
+    if (overview.isBlank()) return ParsedPersonOverview(emptyList(), null, "")
 
     val tags = mutableListOf<String>()
+    var aliases: String? = null
     val remainingLines = mutableListOf<String>()
 
     overview.lines().forEach { line ->
         val trimmed = line.trim()
-        val match = PERSON_TAG_REGEX.matchEntire(trimmed)
-        if (match != null) {
-            val label = match.groupValues[1].trim()
-            val value = match.groupValues[2].trim()
-            if (value.isNotEmpty()) {
-                tags.add("$label: $value")
+        val tagMatch = PERSON_TAG_REGEX.matchEntire(trimmed)
+        val aliasMatch = PERSON_ALIAS_REGEX.matchEntire(trimmed)
+        when {
+            tagMatch != null -> {
+                val label = tagMatch.groupValues[1].trim()
+                val value = tagMatch.groupValues[2].trim()
+                if (value.isNotEmpty()) {
+                    tags.add("$label: $value")
+                }
             }
-        } else {
-            remainingLines.add(line)
+            aliasMatch != null -> {
+                val value = aliasMatch.groupValues[2].trim()
+                if (value.isNotEmpty()) {
+                    aliases = value
+                }
+            }
+            else -> remainingLines.add(line)
         }
     }
 
     return ParsedPersonOverview(
         tags = tags,
+        aliases = aliases,
         remainingOverview = remainingLines.joinToString("\n").trim(),
     )
 }
@@ -62,16 +76,25 @@ fun PersonMetadataSection(
     modifier: Modifier = Modifier,
 ) {
     val parsed = remember(person.overview) { parsePersonOverviewTags(person.overview) }
+    val hasAliases = !parsed.aliases.isNullOrBlank()
     val hasBirthday = person.premiereDate != null
     val hasBirthplace = person.productionLocations.isNotEmpty()
     val hasTags = parsed.tags.isNotEmpty()
 
-    if (!hasBirthday && !hasBirthplace && !hasTags) return
+    if (!hasAliases && !hasBirthday && !hasBirthplace && !hasTags) return
 
     Column(
         modifier = modifier,
         verticalArrangement = Arrangement.spacedBy(MaterialTheme.spacings.small),
     ) {
+        parsed.aliases?.let { aliases ->
+            Text(
+                text = "别名: $aliases",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+
         person.premiereDate?.let { birthday ->
             val birthDate = birthday.toLocalDate()
             val age = Period.between(birthDate, LocalDate.now()).years

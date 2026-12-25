@@ -22,4 +22,10 @@ sealed interface MovieAction {
     data object OnHomeClick : MovieAction
 
     data class NavigateToPerson(val personId: UUID) : MovieAction
+
+    data class NavigateToFilter(
+        val title: String,
+        val tag: String? = null,
+        val studio: String? = null,
+    ) : MovieAction
 }

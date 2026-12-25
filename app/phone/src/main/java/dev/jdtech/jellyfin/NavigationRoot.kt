@@ -52,6 +52,7 @@ import dev.jdtech.jellyfin.presentation.film.CollectionScreen
 import dev.jdtech.jellyfin.presentation.film.DownloadsScreen
 import dev.jdtech.jellyfin.presentation.film.EpisodeScreen
 import dev.jdtech.jellyfin.presentation.film.FavoritesScreen
+import dev.jdtech.jellyfin.presentation.film.FilteredItemsScreen
 import dev.jdtech.jellyfin.presentation.film.HomeScreen
 import dev.jdtech.jellyfin.presentation.film.LibraryScreen
 import dev.jdtech.jellyfin.presentation.film.MediaScreen
@@ -493,6 +494,16 @@ private fun EntryProviderScope<NavKey>.mainEntries(
             navigateBack = dropUnlessResumed { navigator.goBack() },
         )
     }
+    entry<FilteredItemsRoute> { key ->
+        FilteredItemsScreen(
+            title = key.title,
+            tag = key.tag,
+            studio = key.studio,
+            genre = key.genre,
+            onItemClick = resumedAction { item -> navigateToItem(navigator, item) },
+            navigateBack = dropUnlessResumed { navigator.goBack() },
+        )
+    }
     entry<MovieRoute> { key ->
         MovieScreen(
             movieId = UUID.fromString(key.movieId),
@@ -502,6 +513,15 @@ private fun EntryProviderScope<NavKey>.mainEntries(
                 resumedAction { personId ->
                     navigator.navigate(PersonRoute(personId = personId.toString()))
                 },
+            navigateToFilter = { title, tag, studio ->
+                navigator.navigate(
+                    FilteredItemsRoute(
+                        title = title,
+                        tag = tag,
+                        studio = studio,
+                    ),
+                )
+            },
         )
     }
     entry<ShowRoute> { key ->

@@ -102,6 +102,47 @@ fun extractAmaneBadges(movie: FindroidMovie): List<AmaneBadge> {
         )
     }
 
+    // 3. Video quality badges (4K / HDR / DV)
+    val videoStreams =
+        movie.sources.flatMap { it.mediaStreams }.filter { it.type == MediaStreamType.VIDEO }
+    val is4K =
+        videoStreams.any { (it.width ?: 0) >= 3800 || (it.height ?: 0) >= 2000 } ||
+            hasLabel("4k", "2160p") ||
+            hasSourceText("2160p", "4k")
+    if (is4K) {
+        badges.add(
+            AmaneBadge(
+                label = "4K",
+                containerColor = Color(0xFF2563EB).copy(alpha = 0.9f),
+            ),
+        )
+    }
+    val isDoVi = videoStreams.any {
+        it.videoDoViTitle != null ||
+            it.videoRangeType?.name?.contains("DOVI", ignoreCase = true) == true
+    }
+    val isHdr =
+        !isDoVi &&
+            videoStreams.any {
+                val range = it.videoRangeType?.name.orEmpty()
+                range.contains("HDR", ignoreCase = true)
+            }
+    if (isDoVi) {
+        badges.add(
+            AmaneBadge(
+                label = "DV",
+                containerColor = Color(0xFF0D9488).copy(alpha = 0.9f),
+            ),
+        )
+    } else if (isHdr) {
+        badges.add(
+            AmaneBadge(
+                label = "HDR",
+                containerColor = Color(0xFF0D9488).copy(alpha = 0.9f),
+            ),
+        )
+    }
+
     return badges
 }
 

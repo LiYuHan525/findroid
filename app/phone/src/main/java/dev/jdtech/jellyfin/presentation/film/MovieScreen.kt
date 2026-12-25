@@ -77,6 +77,7 @@ fun MovieScreen(
     navigateBack: () -> Unit,
     navigateHome: () -> Unit,
     navigateToPerson: (personId: UUID) -> Unit,
+    navigateToFilter: (title: String, tag: String?, studio: String?) -> Unit = { _, _, _ -> },
     viewModel: MovieViewModel = hiltViewModel(),
     downloaderViewModel: DownloaderViewModel = hiltViewModel(),
 ) {
@@ -149,6 +150,8 @@ fun MovieScreen(
                 is MovieAction.OnBackClick -> navigateBack()
                 is MovieAction.OnHomeClick -> navigateHome()
                 is MovieAction.NavigateToPerson -> navigateToPerson(action.personId)
+                is MovieAction.NavigateToFilter ->
+                    navigateToFilter(action.title, action.tag, action.studio)
                 else -> Unit
             }
             viewModel.onAction(action)
@@ -302,11 +305,26 @@ private fun MovieScreenLayout(
                         director = state.director,
                         writers = state.writers,
                     )
-                    if (movie.studios.isNotEmpty() || movie.tags.isNotEmpty()) {
+                    if (
+                        movie.studios.isNotEmpty() ||
+                            movie.tags.isNotEmpty() ||
+                            movie.providerIds.isNotEmpty() ||
+                            movie.sources.isNotEmpty()
+                    ) {
                         Spacer(Modifier.height(MaterialTheme.spacings.small))
                         MovieTagsSection(
                             studios = movie.studios,
                             tags = movie.tags,
+                            providerIds = movie.providerIds,
+                            sources = movie.sources,
+                            onStudioClick = { studio ->
+                                onAction(
+                                    MovieAction.NavigateToFilter(title = studio, studio = studio),
+                                )
+                            },
+                            onTagClick = { tag ->
+                                onAction(MovieAction.NavigateToFilter(title = tag, tag = tag))
+                            },
                         )
                     }
                     Spacer(Modifier.height(MaterialTheme.spacings.medium))

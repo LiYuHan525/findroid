@@ -213,6 +213,26 @@ class JellyfinRepositoryImpl(
                 .mapNotNull { it.toFindroidItem(this@JellyfinRepositoryImpl, database) }
         }
 
+    override suspend fun getItemsByFilter(
+        tag: String?,
+        studio: String?,
+        genre: String?,
+    ): List<FindroidItem> =
+        withContext(Dispatchers.IO) {
+            jellyfinApi.libraryApi
+                .getItems(
+                    jellyfinApi.userId!!,
+                    tags = tag?.let { listOf(it) },
+                    studios = studio?.let { listOf(it) },
+                    genres = genre?.let { listOf(it) },
+                    includeItemTypes = listOf(BaseItemKind.MOVIE, BaseItemKind.SERIES),
+                    recursive = true,
+                )
+                .content
+                .items
+                .mapNotNull { it.toFindroidItem(this@JellyfinRepositoryImpl, database) }
+        }
+
     override suspend fun getSuggestions(): List<FindroidItem> =
         withContext(Dispatchers.IO) {
             jellyfinApi.suggestionApi
