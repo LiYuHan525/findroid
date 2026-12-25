@@ -182,20 +182,69 @@ class PlayerGestureHelper(
         activity.binding.progressScrubberText.text = chapter.name ?: ""
     }
 
-    private fun fastForward() {
-        val currentPosition = playerView.player?.currentPosition ?: 0
-        val fastForwardPosition =
-            currentPosition + appPreferences.getValue(appPreferences.playerSeekForwardInc)
-        seekTo(fastForwardPosition)
-        animateRipple(activity.binding.imageFfwdAnimationRipple)
+    private var accumulatedForwardMs: Long = 0L
+    private var accumulatedRewindMs: Long = 0L
+
+    private val hideForwardBadgeRunnable = Runnable {
+        accumulatedForwardMs = 0L
+        activity.binding.doubleTapFfwdText
+            .animate()
+            .alpha(0f)
+            .setDuration(150)
+            .withEndAction { activity.binding.doubleTapFfwdText.visibility = View.GONE }
+            .start()
     }
 
-    private fun rewind() {
+    private val hideRewindBadgeRunnable = Runnable {
+        accumulatedRewindMs = 0L
+        activity.binding.doubleTapRewindText
+            .animate()
+            .alpha(0f)
+            .setDuration(150)
+            .withEndAction { activity.binding.doubleTapRewindText.visibility = View.GONE }
+            .start()
+    }
+
+    @SuppressLint("SetTextI18n")
+    private fun fastForward() {
+        val seekInc = appPreferences.getValue(appPreferences.playerSeekForwardInc)
         val currentPosition = playerView.player?.currentPosition ?: 0
-        val rewindPosition =
-            currentPosition - appPreferences.getValue(appPreferences.playerSeekBackInc)
+        val fastForwardPosition = currentPosition + seekInc
+        seekTo(fastForwardPosition)
+
+        accumulatedRewindMs = 0L
+        activity.binding.doubleTapRewindText.removeCallbacks(hideRewindBadgeRunnable)
+        activity.binding.doubleTapRewindText.visibility = View.GONE
+
+        accumulatedForwardMs += seekInc
+        val badge = activity.binding.doubleTapFfwdText
+        badge.removeCallbacks(hideForwardBadgeRunnable)
+        badge.animate().cancel()
+        badge.text = "+${accumulatedForwardMs / 1000}s"
+        badge.alpha = 1f
+        badge.visibility = View.VISIBLE
+        badge.postDelayed(hideForwardBadgeRunnable, 700L)
+    }
+
+    @SuppressLint("SetTextI18n")
+    private fun rewind() {
+        val seekInc = appPreferences.getValue(appPreferences.playerSeekBackInc)
+        val currentPosition = playerView.player?.currentPosition ?: 0
+        val rewindPosition = currentPosition - seekInc
         seekTo(rewindPosition.coerceAtLeast(0))
-        animateRipple(activity.binding.imageRewindAnimationRipple)
+
+        accumulatedForwardMs = 0L
+        activity.binding.doubleTapFfwdText.removeCallbacks(hideForwardBadgeRunnable)
+        activity.binding.doubleTapFfwdText.visibility = View.GONE
+
+        accumulatedRewindMs += seekInc
+        val badge = activity.binding.doubleTapRewindText
+        badge.removeCallbacks(hideRewindBadgeRunnable)
+        badge.animate().cancel()
+        badge.text = "-${accumulatedRewindMs / 1000}s"
+        badge.alpha = 1f
+        badge.visibility = View.VISIBLE
+        badge.postDelayed(hideRewindBadgeRunnable, 700L)
     }
 
     private fun togglePlayback() {
@@ -212,17 +261,11 @@ class PlayerGestureHelper(
     }
 
     private fun ImageView.animateSeekingRippleStart(): ViewPropertyAnimator {
-        val rippleImageHeight = this.height
-        val playerViewHeight = playerView.height.toFloat()
-        val playerViewWidth = playerView.width.toFloat()
-        val scaleDifference = playerViewHeight / rippleImageHeight
-        val playerViewAspectRatio = playerViewWidth / playerViewHeight
-        val scaleValue = scaleDifference * playerViewAspectRatio
         return animate()
-            .alpha(1f)
-            .scaleX(scaleValue)
-            .scaleY(scaleValue)
-            .setDuration(180)
+            .alpha(0.6f)
+            .scaleX(1.6f)
+            .scaleY(1.6f)
+            .setDuration(150)
             .setInterpolator(DecelerateInterpolator())
     }
 
