@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.paging.PagingData
 import dev.jdtech.jellyfin.api.JellyfinApi
 import dev.jdtech.jellyfin.database.ServerDatabaseDao
+import dev.jdtech.jellyfin.models.FindroidBoxSet
 import dev.jdtech.jellyfin.models.FindroidCollection
 import dev.jdtech.jellyfin.models.FindroidEpisode
 import dev.jdtech.jellyfin.models.FindroidItem
@@ -137,6 +138,8 @@ class JellyfinRepositoryOfflineImpl(
         studio: String?,
         genre: String?,
     ): List<FindroidItem> = emptyList()
+
+    override suspend fun getItemCollections(itemId: UUID): List<FindroidBoxSet> = emptyList()
 
     override suspend fun getSuggestions(): List<FindroidItem> {
         return emptyList()

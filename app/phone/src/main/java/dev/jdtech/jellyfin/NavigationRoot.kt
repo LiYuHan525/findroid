@@ -513,12 +513,21 @@ private fun EntryProviderScope<NavKey>.mainEntries(
                 resumedAction { personId ->
                     navigator.navigate(PersonRoute(personId = personId.toString()))
                 },
-            navigateToFilter = { title, tag, studio ->
+            navigateToFilter = { title, tag, studio, genre ->
                 navigator.navigate(
                     FilteredItemsRoute(
                         title = title,
                         tag = tag,
                         studio = studio,
+                        genre = genre,
+                    ),
+                )
+            },
+            navigateToCollection = { collectionId, collectionName ->
+                navigator.navigate(
+                    CollectionRoute(
+                        collectionId = collectionId.toString(),
+                        collectionName = collectionName,
                     ),
                 )
             },

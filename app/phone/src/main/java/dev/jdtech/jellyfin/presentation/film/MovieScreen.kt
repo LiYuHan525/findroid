@@ -58,6 +58,7 @@ import dev.jdtech.jellyfin.presentation.film.components.InfoText
 import dev.jdtech.jellyfin.presentation.film.components.ItemButtonsBar
 import dev.jdtech.jellyfin.presentation.film.components.ItemHeader
 import dev.jdtech.jellyfin.presentation.film.components.ItemTopBar
+import dev.jdtech.jellyfin.presentation.film.components.MovieCollectionsRow
 import dev.jdtech.jellyfin.presentation.film.components.MovieStillsGallery
 import dev.jdtech.jellyfin.presentation.film.components.MovieTagsSection
 import dev.jdtech.jellyfin.presentation.film.components.OverviewText
@@ -77,7 +78,10 @@ fun MovieScreen(
     navigateBack: () -> Unit,
     navigateHome: () -> Unit,
     navigateToPerson: (personId: UUID) -> Unit,
-    navigateToFilter: (title: String, tag: String?, studio: String?) -> Unit = { _, _, _ -> },
+    navigateToFilter: (title: String, tag: String?, studio: String?, genre: String?) -> Unit =
+        { _, _, _, _ ->
+        },
+    navigateToCollection: (collectionId: UUID, collectionName: String) -> Unit = { _, _ -> },
     viewModel: MovieViewModel = hiltViewModel(),
     downloaderViewModel: DownloaderViewModel = hiltViewModel(),
 ) {
@@ -151,7 +155,9 @@ fun MovieScreen(
                 is MovieAction.OnHomeClick -> navigateHome()
                 is MovieAction.NavigateToPerson -> navigateToPerson(action.personId)
                 is MovieAction.NavigateToFilter ->
-                    navigateToFilter(action.title, action.tag, action.studio)
+                    navigateToFilter(action.title, action.tag, action.studio, action.genre)
+                is MovieAction.NavigateToCollection ->
+                    navigateToCollection(action.collectionId, action.collectionName)
                 else -> Unit
             }
             viewModel.onAction(action)
@@ -304,6 +310,9 @@ private fun MovieScreenLayout(
                         genres = movie.genres,
                         director = state.director,
                         writers = state.writers,
+                        onGenreClick = { genre ->
+                            onAction(MovieAction.NavigateToFilter(title = genre, genre = genre))
+                        },
                     )
                     if (
                         movie.studios.isNotEmpty() ||
@@ -340,6 +349,21 @@ private fun MovieScreenLayout(
                         backdropImageTags = state.backdropImageTags,
                         thumbTag = state.thumbTag,
                         primaryTag = state.primaryTag,
+                        contentPadding = PaddingValues(start = paddingStart, end = paddingEnd),
+                    )
+                    Spacer(Modifier.height(MaterialTheme.spacings.medium))
+                }
+                if (state.collections.isNotEmpty()) {
+                    MovieCollectionsRow(
+                        collections = state.collections,
+                        onCollectionClick = { collection ->
+                            onAction(
+                                MovieAction.NavigateToCollection(
+                                    collectionId = collection.id,
+                                    collectionName = collection.name,
+                                ),
+                            )
+                        },
                         contentPadding = PaddingValues(start = paddingStart, end = paddingEnd),
                     )
                     Spacer(Modifier.height(MaterialTheme.spacings.medium))

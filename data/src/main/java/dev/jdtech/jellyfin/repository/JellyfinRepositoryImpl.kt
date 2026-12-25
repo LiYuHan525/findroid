@@ -6,6 +6,7 @@ import androidx.paging.PagingConfig
 import androidx.paging.PagingData
 import dev.jdtech.jellyfin.api.JellyfinApi
 import dev.jdtech.jellyfin.database.ServerDatabaseDao
+import dev.jdtech.jellyfin.models.FindroidBoxSet
 import dev.jdtech.jellyfin.models.FindroidCollection
 import dev.jdtech.jellyfin.models.FindroidEpisode
 import dev.jdtech.jellyfin.models.FindroidItem
@@ -17,6 +18,7 @@ import dev.jdtech.jellyfin.models.FindroidShow
 import dev.jdtech.jellyfin.models.FindroidSource
 import dev.jdtech.jellyfin.models.SortBy
 import dev.jdtech.jellyfin.models.SortOrder
+import dev.jdtech.jellyfin.models.toFindroidBoxSet
 import dev.jdtech.jellyfin.models.toFindroidCollection
 import dev.jdtech.jellyfin.models.toFindroidEpisode
 import dev.jdtech.jellyfin.models.toFindroidItem
@@ -231,6 +233,19 @@ class JellyfinRepositoryImpl(
                 .content
                 .items
                 .mapNotNull { it.toFindroidItem(this@JellyfinRepositoryImpl, database) }
+        }
+
+    override suspend fun getItemCollections(itemId: UUID): List<FindroidBoxSet> =
+        withContext(Dispatchers.IO) {
+            try {
+                jellyfinApi.libraryApi
+                    .getItemCollections(itemId = itemId, userId = jellyfinApi.userId)
+                    .content
+                    .items
+                    .map { it.toFindroidBoxSet(this@JellyfinRepositoryImpl) }
+            } catch (_: Exception) {
+                emptyList()
+            }
         }
 
     override suspend fun getSuggestions(): List<FindroidItem> =

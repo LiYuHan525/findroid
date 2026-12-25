@@ -1,6 +1,7 @@
 package dev.jdtech.jellyfin.repository
 
 import androidx.paging.PagingData
+import dev.jdtech.jellyfin.models.FindroidBoxSet
 import dev.jdtech.jellyfin.models.FindroidCollection
 import dev.jdtech.jellyfin.models.FindroidEpisode
 import dev.jdtech.jellyfin.models.FindroidItem
@@ -72,6 +73,8 @@ interface JellyfinRepository {
         studio: String? = null,
         genre: String? = null,
     ): List<FindroidItem>
+
+    suspend fun getItemCollections(itemId: UUID): List<FindroidBoxSet>
 
     suspend fun getSuggestions(): List<FindroidItem>
 

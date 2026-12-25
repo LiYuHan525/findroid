@@ -27,5 +27,11 @@ sealed interface MovieAction {
         val title: String,
         val tag: String? = null,
         val studio: String? = null,
+        val genre: String? = null,
+    ) : MovieAction
+
+    data class NavigateToCollection(
+        val collectionId: UUID,
+        val collectionName: String,
     ) : MovieAction
 }

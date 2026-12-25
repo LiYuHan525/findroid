@@ -44,6 +44,7 @@ constructor(
                 val actors = getActors(movie)
                 val director = getDirector(movie)
                 val writers = getWriters(movie)
+                val collections = repository.getItemCollections(movieId)
                 val displayExtraInfo = appPreferences.getValue(appPreferences.displayExtraInfo)
                 _state.emit(
                     _state.value.copy(
@@ -52,6 +53,7 @@ constructor(
                         actors = actors,
                         director = director,
                         writers = writers,
+                        collections = collections,
                         displayExtraInfo = displayExtraInfo,
                         backdropImageTags = movie.images.backdropImageTags,
                         thumbTag = movie.images.thumbTag,
