@@ -58,6 +58,7 @@ import dev.jdtech.jellyfin.presentation.film.components.InfoText
 import dev.jdtech.jellyfin.presentation.film.components.ItemButtonsBar
 import dev.jdtech.jellyfin.presentation.film.components.ItemHeader
 import dev.jdtech.jellyfin.presentation.film.components.ItemTopBar
+import dev.jdtech.jellyfin.presentation.film.components.MovieBookmarksRow
 import dev.jdtech.jellyfin.presentation.film.components.MovieCollectionsRow
 import dev.jdtech.jellyfin.presentation.film.components.MovieStillsGallery
 import dev.jdtech.jellyfin.presentation.film.components.MovieTagsSection
@@ -68,6 +69,7 @@ import dev.jdtech.jellyfin.presentation.theme.spacings
 import dev.jdtech.jellyfin.presentation.utils.LocalOfflineMode
 import dev.jdtech.jellyfin.presentation.utils.rememberSafePadding
 import dev.jdtech.jellyfin.utils.ObserveAsEvents
+import dev.jdtech.jellyfin.utils.VideoBookmarkStore
 import java.time.format.DateTimeFormatter
 import java.util.UUID
 import org.jellyfin.sdk.model.api.BaseItemKind
@@ -99,6 +101,7 @@ fun MovieScreen(
     ObserveAsEvents(viewModel.events) { event ->
         when (event) {
             is MovieEvent.Deleted -> {
+                VideoBookmarkStore.deleteAllForItem(context, movieId)
                 state.movie?.let { movie ->
                     if (movie.isDownloaded()) {
                         downloaderViewModel.onAction(DownloaderAction.DeleteDownload(movie))
@@ -142,6 +145,14 @@ fun MovieScreen(
                     intent.putExtra("itemId", movieId.toString())
                     intent.putExtra("itemKind", BaseItemKind.MOVIE.serialName)
                     intent.putExtra("startFromBeginning", action.startFromBeginning)
+                    context.startActivity(intent)
+                }
+                is MovieAction.PlayAtPosition -> {
+                    val intent = Intent(context, PlayerActivity::class.java)
+                    intent.putExtra("itemId", movieId.toString())
+                    intent.putExtra("itemKind", BaseItemKind.MOVIE.serialName)
+                    intent.putExtra("startFromBeginning", false)
+                    intent.putExtra("startPositionMs", action.positionMs)
                     context.startActivity(intent)
                 }
                 is MovieAction.PlayTrailer -> {
@@ -338,6 +349,13 @@ private fun MovieScreenLayout(
                     }
                     Spacer(Modifier.height(MaterialTheme.spacings.medium))
                 }
+                MovieBookmarksRow(
+                    movieId = movie.id,
+                    onBookmarkClick = { positionMs ->
+                        onAction(MovieAction.PlayAtPosition(positionMs))
+                    },
+                    contentPadding = PaddingValues(start = paddingStart, end = paddingEnd),
+                )
                 if (
                     state.thumbTag != null ||
                         state.primaryTag != null ||

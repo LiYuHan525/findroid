@@ -14,6 +14,8 @@ import dev.jdtech.jellyfin.models.FindroidSeason
 import dev.jdtech.jellyfin.models.FindroidSegment
 import dev.jdtech.jellyfin.models.FindroidShow
 import dev.jdtech.jellyfin.models.FindroidSource
+import dev.jdtech.jellyfin.models.LibraryFilter
+import dev.jdtech.jellyfin.models.LibraryFilterOptions
 import dev.jdtech.jellyfin.models.SortBy
 import dev.jdtech.jellyfin.models.SortOrder
 import dev.jdtech.jellyfin.models.toFindroidEpisode
@@ -85,6 +87,7 @@ class JellyfinRepositoryOfflineImpl(
         sortOrder: SortOrder,
         startIndex: Int?,
         limit: Int?,
+        filter: LibraryFilter?,
     ): List<FindroidItem> {
         return emptyList()
     }
@@ -95,9 +98,22 @@ class JellyfinRepositoryOfflineImpl(
         recursive: Boolean,
         sortBy: SortBy,
         sortOrder: SortOrder,
+        filter: LibraryFilter?,
     ): Flow<PagingData<FindroidItem>> {
         TODO("Not yet implemented")
     }
+
+    override suspend fun getLibraryFilterOptions(
+        parentId: UUID?,
+        includeTypes: List<BaseItemKind>?,
+    ): LibraryFilterOptions = LibraryFilterOptions()
+
+    override suspend fun getRandomItem(
+        parentId: UUID?,
+        includeTypes: List<BaseItemKind>?,
+        recursive: Boolean,
+        filter: LibraryFilter?,
+    ): FindroidItem? = null
 
     override suspend fun getPerson(personId: UUID): FindroidPerson {
         TODO("Not yet implemented")

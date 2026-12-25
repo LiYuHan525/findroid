@@ -168,6 +168,8 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:contentDescription="@string/player_controls_progress"
+            app:ad_marker_color="@android:color/white"
+            app:played_ad_marker_color="#F2C94C"
             app:played_color="?attr/colorPrimary" />
 
         <LinearLayout
@@ -246,6 +248,35 @@
                 android:textColor="@android:color/white"
                 android:textSize="14sp"
                 tools:text="24:21" />
+
+            <Space
+                android:layout_width="0dp"
+                android:layout_height="0dp"
+                android:layout_weight="1" />
+
+            <ImageButton
+                android:id="@+id/btn_add_bookmark"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:background="@drawable/transparent_circle_background"
+                android:contentDescription="收藏当前时间点"
+                android:padding="10dp"
+                android:src="@drawable/ic_bookmark_plus"
+                app:tint="@android:color/white" />
+
+            <Space
+                android:layout_width="4dp"
+                android:layout_height="0dp" />
+
+            <ImageButton
+                android:id="@+id/btn_bookmarks_list"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:background="@drawable/transparent_circle_background"
+                android:contentDescription="时间点书签列表"
+                android:padding="10dp"
+                android:src="@drawable/ic_bookmarks_list"
+                app:tint="@android:color/white" />
 
         </LinearLayout>
 

@@ -16,8 +16,11 @@ import dev.jdtech.jellyfin.models.FindroidSeason
 import dev.jdtech.jellyfin.models.FindroidSegment
 import dev.jdtech.jellyfin.models.FindroidShow
 import dev.jdtech.jellyfin.models.FindroidSource
+import dev.jdtech.jellyfin.models.LibraryFilter
+import dev.jdtech.jellyfin.models.LibraryFilterOptions
 import dev.jdtech.jellyfin.models.SortBy
 import dev.jdtech.jellyfin.models.SortOrder
+import dev.jdtech.jellyfin.models.WatchStateFilter
 import dev.jdtech.jellyfin.models.toFindroidBoxSet
 import dev.jdtech.jellyfin.models.toFindroidCollection
 import dev.jdtech.jellyfin.models.toFindroidEpisode
@@ -126,8 +129,10 @@ class JellyfinRepositoryImpl(
         sortOrder: SortOrder,
         startIndex: Int?,
         limit: Int?,
+        filter: LibraryFilter?,
     ): List<FindroidItem> =
         withContext(Dispatchers.IO) {
+            val itemFilters = buildItemFilters(filter)
             jellyfinApi.libraryApi
                 .getItems(
                     jellyfinApi.userId!!,
@@ -138,6 +143,10 @@ class JellyfinRepositoryImpl(
                     sortOrder = listOf(ItemSortOrder.fromName(sortOrder.sortString)),
                     startIndex = startIndex,
                     limit = limit,
+                    filters = itemFilters.takeIf { it.isNotEmpty() },
+                    tags = filter?.selectedTags?.takeIf { it.isNotEmpty() },
+                    genres = filter?.selectedGenres?.takeIf { it.isNotEmpty() },
+                    minWidth = if (filter?.only4K == true) 3800 else null,
                 )
                 .content
                 .items
@@ -150,14 +159,87 @@ class JellyfinRepositoryImpl(
         recursive: Boolean,
         sortBy: SortBy,
         sortOrder: SortOrder,
+        filter: LibraryFilter?,
     ): Flow<PagingData<FindroidItem>> {
         return Pager(
                 config = PagingConfig(pageSize = 10, enablePlaceholders = false),
                 pagingSourceFactory = {
-                    ItemsPagingSource(this, parentId, includeTypes, recursive, sortBy, sortOrder)
+                    ItemsPagingSource(
+                        this,
+                        parentId,
+                        includeTypes,
+                        recursive,
+                        sortBy,
+                        sortOrder,
+                        filter,
+                    )
                 },
             )
             .flow
+    }
+
+    override suspend fun getLibraryFilterOptions(
+        parentId: UUID?,
+        includeTypes: List<BaseItemKind>?,
+    ): LibraryFilterOptions =
+        withContext(Dispatchers.IO) {
+            try {
+                val result =
+                    jellyfinApi.filterApi
+                        .getQueryFilters(
+                            userId = jellyfinApi.userId,
+                            parentId = parentId,
+                            includeItemTypes = includeTypes,
+                        )
+                        .content
+                LibraryFilterOptions(
+                    tags = result.tags.orEmpty(),
+                    genres = result.genres.orEmpty().mapNotNull { it.name },
+                )
+            } catch (_: Exception) {
+                LibraryFilterOptions()
+            }
+        }
+
+    override suspend fun getRandomItem(
+        parentId: UUID?,
+        includeTypes: List<BaseItemKind>?,
+        recursive: Boolean,
+        filter: LibraryFilter?,
+    ): FindroidItem? =
+        withContext(Dispatchers.IO) {
+            val itemFilters = buildItemFilters(filter)
+            jellyfinApi.libraryApi
+                .getItems(
+                    jellyfinApi.userId!!,
+                    parentId = parentId,
+                    includeItemTypes = includeTypes,
+                    recursive = recursive,
+                    sortBy = listOf(ItemSortBy.RANDOM),
+                    limit = 1,
+                    filters = itemFilters.takeIf { it.isNotEmpty() },
+                    tags = filter?.selectedTags?.takeIf { it.isNotEmpty() },
+                    genres = filter?.selectedGenres?.takeIf { it.isNotEmpty() },
+                    minWidth = if (filter?.only4K == true) 3800 else null,
+                )
+                .content
+                .items
+                .firstOrNull()
+                ?.toFindroidItem(this@JellyfinRepositoryImpl, database)
+        }
+
+    private fun buildItemFilters(filter: LibraryFilter?): List<ItemFilter> {
+        if (filter == null) return emptyList()
+        return buildList {
+            when (filter.watchState) {
+                WatchStateFilter.UNPLAYED -> add(ItemFilter.IS_UNPLAYED)
+                WatchStateFilter.PLAYED -> add(ItemFilter.IS_PLAYED)
+                WatchStateFilter.ALL -> Unit
+            }
+            if (filter.onlyFavorite) {
+                add(ItemFilter.IS_FAVORITE)
+            }
+        }
     }
 
     override suspend fun getPerson(personId: UUID): FindroidPerson =

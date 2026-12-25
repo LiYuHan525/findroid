@@ -174,7 +174,12 @@ constructor(
             }
     }
 
-    fun initializePlayer(itemId: UUID, itemKind: String, startFromBeginning: Boolean) {
+    fun initializePlayer(
+        itemId: UUID,
+        itemKind: String,
+        startFromBeginning: Boolean,
+        startPositionMs: Long? = null,
+    ) {
         player.addListener(this)
 
         viewModelScope.launch {
@@ -185,6 +190,7 @@ constructor(
                         itemKind = BaseItemKind.fromName(itemKind),
                         mediaSourceIndex = null,
                         startFromBeginning = startFromBeginning,
+                        startPositionMs = startPositionMs,
                     )
                 } catch (e: Exception) {
                     Timber.e(e)

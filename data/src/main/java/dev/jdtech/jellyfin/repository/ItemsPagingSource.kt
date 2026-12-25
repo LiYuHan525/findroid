@@ -3,6 +3,7 @@ package dev.jdtech.jellyfin.repository
 import androidx.paging.PagingSource
 import androidx.paging.PagingState
 import dev.jdtech.jellyfin.models.FindroidItem
+import dev.jdtech.jellyfin.models.LibraryFilter
 import dev.jdtech.jellyfin.models.SortBy
 import dev.jdtech.jellyfin.models.SortOrder
 import java.util.UUID
@@ -16,6 +17,7 @@ class ItemsPagingSource(
     private val recursive: Boolean,
     private val sortBy: SortBy,
     private val sortOrder: SortOrder,
+    private val filter: LibraryFilter? = null,
 ) : PagingSource<Int, FindroidItem>() {
     override suspend fun load(params: LoadParams<Int>): LoadResult<Int, FindroidItem> {
         val position = params.key ?: 0
@@ -32,6 +34,7 @@ class ItemsPagingSource(
                     sortOrder = sortOrder,
                     startIndex = position,
                     limit = params.loadSize,
+                    filter = filter,
                 )
             LoadResult.Page(
                 data = items,

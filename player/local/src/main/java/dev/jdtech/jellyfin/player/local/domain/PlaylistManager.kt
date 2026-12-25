@@ -31,6 +31,7 @@ class PlaylistManager @Inject internal constructor(private val repository: Jelly
         itemKind: BaseItemKind,
         mediaSourceIndex: Int? = null,
         startFromBeginning: Boolean = false,
+        startPositionMs: Long? = null,
     ): PlayerItem? {
         Timber.d("Retrieving initial player item")
 
@@ -121,7 +122,11 @@ class PlaylistManager @Inject internal constructor(private val repository: Jelly
         currentItemIndex = items.indexOfFirst { it.id == initialItem.id }
 
         val playbackPosition =
-            if (!startFromBeginning) initialItem.playbackPositionTicks.div(10000) else 0
+            when {
+                startPositionMs != null && startPositionMs >= 0L -> startPositionMs
+                !startFromBeginning -> initialItem.playbackPositionTicks.div(10000)
+                else -> 0L
+            }
         val playerItem = initialItem.toPlayerItem(mediaSourceIndex, playbackPosition)
         playerItems.add(playerItem)
 

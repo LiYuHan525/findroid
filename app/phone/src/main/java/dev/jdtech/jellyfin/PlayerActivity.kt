@@ -24,6 +24,7 @@ import android.widget.ImageButton
 import android.widget.ImageView
 import android.widget.Space
 import android.widget.TextView
+import android.widget.Toast
 import androidx.activity.viewModels
 import androidx.core.view.isVisible
 import androidx.lifecycle.Lifecycle
@@ -35,13 +36,18 @@ import androidx.media3.ui.PlayerControlView
 import androidx.media3.ui.PlayerView
 import dagger.hilt.android.AndroidEntryPoint
 import dev.jdtech.jellyfin.databinding.ActivityPlayerBinding
+import dev.jdtech.jellyfin.player.core.domain.models.PlayerChapter
+import dev.jdtech.jellyfin.player.core.domain.models.Trickplay
 import dev.jdtech.jellyfin.player.local.presentation.PlayerEvents
 import dev.jdtech.jellyfin.player.local.presentation.PlayerViewModel
+import dev.jdtech.jellyfin.presentation.player.PlayerBookmarksDialogFragment
 import dev.jdtech.jellyfin.presentation.player.SpeedSelectionDialogFragment
 import dev.jdtech.jellyfin.presentation.player.TrackSelectionDialogFragment
 import dev.jdtech.jellyfin.settings.domain.AppPreferences
 import dev.jdtech.jellyfin.utils.PlayerGestureHelper
 import dev.jdtech.jellyfin.utils.PreviewScrubListener
+import dev.jdtech.jellyfin.utils.VideoBookmarkStore
+import dev.jdtech.jellyfin.utils.captureCurrentVideoFrame
 import java.util.UUID
 import javax.inject.Inject
 import kotlinx.coroutines.delay
@@ -63,6 +69,9 @@ class PlayerActivity : BasePlayerActivity() {
     private var skipButtonTimeoutExpired: Boolean = true
 
     private lateinit var skipSegmentButton: Button
+    private var currentItemId: UUID? = null
+    private var latestTrickplay: Trickplay? = null
+    private var latestChapters: List<PlayerChapter> = emptyList()
 
     private val isPipSupported by lazy {
         // Check if device has PiP feature
@@ -91,8 +100,11 @@ class PlayerActivity : BasePlayerActivity() {
         super.onCreate(savedInstanceState)
 
         val itemId = UUID.fromString(intent.extras!!.getString("itemId"))
+        currentItemId = itemId
         val itemKind = intent.extras!!.getString("itemKind")
         val startFromBeginning = intent.extras!!.getBoolean("startFromBeginning")
+        val startPositionMs = intent.extras?.getLong("startPositionMs", -1L)?.takeIf { it >= 0L }
+        VideoBookmarkStore.ensureLoaded(this)
 
         binding = ActivityPlayerBinding.inflate(layoutInflater)
         setContentView(binding.root)
@@ -178,24 +190,14 @@ class PlayerActivity : BasePlayerActivity() {
                             )
 
                             // Trickplay
+                            latestTrickplay = currentTrickplay
                             previewScrubListener?.let { it.currentTrickplay = currentTrickplay }
 
                             playerGestureHelper?.let { it.currentTrickplay = currentTrickplay }
 
-                            // Chapters
-                            val playerControlView =
-                                findViewById<PlayerControlView>(R.id.exo_controller)
-                            if (currentChapters.isNotEmpty()) {
-                                val numOfChapters = currentChapters.size
-                                playerControlView.setExtraAdGroupMarkers(
-                                    LongArray(numOfChapters) { index ->
-                                        currentChapters[index].startPosition
-                                    },
-                                    BooleanArray(numOfChapters) { false },
-                                )
-                            } else {
-                                playerControlView.setExtraAdGroupMarkers(null, null)
-                            }
+                            // Chapters + Bookmarks
+                            latestChapters = currentChapters
+                            updateProgressBarMarkers()
 
                             // File Loaded
                             if (fileLoaded) {
@@ -313,9 +315,48 @@ class PlayerActivity : BasePlayerActivity() {
 
         pipButton.setOnClickListener { pictureInPicture() }
 
+        val addBookmarkButton = binding.playerView.findViewById<ImageButton>(R.id.btn_add_bookmark)
+        val bookmarksListButton =
+            binding.playerView.findViewById<ImageButton>(R.id.btn_bookmarks_list)
+
+        addBookmarkButton.setOnClickListener {
+            val activeId = resolveActiveItemId() ?: return@setOnClickListener
+            val positionMs = viewModel.player.currentPosition.coerceAtLeast(0L)
+            captureCurrentVideoFrame(
+                playerView = binding.playerView,
+                positionMs = positionMs,
+                fallbackTrickplay = latestTrickplay,
+            ) { bitmap ->
+                VideoBookmarkStore.addBookmark(
+                    context = this,
+                    itemId = activeId,
+                    positionMs = positionMs,
+                    thumbnailBitmap = bitmap,
+                )
+                updateProgressBarMarkers()
+                Toast.makeText(
+                        this,
+                        "已收藏 ${VideoBookmarkStore.formatTimestamp(positionMs)}",
+                        Toast.LENGTH_SHORT,
+                    )
+                    .show()
+            }
+        }
+
+        bookmarksListButton.setOnClickListener {
+            val activeId = resolveActiveItemId() ?: return@setOnClickListener
+            PlayerBookmarksDialogFragment(
+                    itemId = activeId,
+                    onSeekTo = { positionMs -> viewModel.player.seekTo(positionMs) },
+                    onBookmarksChanged = { updateProgressBarMarkers() },
+                )
+                .show(supportFragmentManager, "player_bookmarks_dialog")
+        }
+
         // Set marker color
         val timeBar = binding.playerView.findViewById<DefaultTimeBar>(R.id.exo_progress)
         timeBar.setAdMarkerColor(Color.WHITE)
+        timeBar.setPlayedAdMarkerColor(Color.parseColor("#F2C94C"))
 
         if (appPreferences.getValue(appPreferences.playerTrickplay)) {
             val imagePreview = binding.playerView.findViewById<ImageView>(R.id.image_preview)
@@ -328,8 +369,41 @@ class PlayerActivity : BasePlayerActivity() {
             itemId = itemId,
             itemKind = itemKind ?: "",
             startFromBeginning = startFromBeginning,
+            startPositionMs = startPositionMs,
         )
+        updateProgressBarMarkers()
         hideSystemUI()
+    }
+
+    private fun resolveActiveItemId(): UUID? {
+        val mediaId = viewModel.player.currentMediaItem?.mediaId
+        if (!mediaId.isNullOrBlank()) {
+            runCatching { UUID.fromString(mediaId) }
+                .getOrNull()
+                ?.let {
+                    return it
+                }
+        }
+        return currentItemId
+    }
+
+    private fun updateProgressBarMarkers() {
+        val playerControlView = findViewById<PlayerControlView>(R.id.exo_controller) ?: return
+        val bookmarks =
+            resolveActiveItemId()?.let { VideoBookmarkStore.getBookmarks(this, it) }.orEmpty()
+        val combined = mutableListOf<Pair<Long, Boolean>>()
+        latestChapters.forEach { combined.add(it.startPosition to false) }
+        bookmarks.forEach { combined.add(it.positionMs to true) }
+        combined.sortBy { it.first }
+
+        if (combined.isNotEmpty()) {
+            playerControlView.setExtraAdGroupMarkers(
+                LongArray(combined.size) { index -> combined[index].first },
+                BooleanArray(combined.size) { index -> combined[index].second },
+            )
+        } else {
+            playerControlView.setExtraAdGroupMarkers(null, null)
+        }
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -337,14 +411,18 @@ class PlayerActivity : BasePlayerActivity() {
         setIntent(intent)
 
         val itemId = UUID.fromString(intent.extras!!.getString("itemId"))
+        currentItemId = itemId
         val itemKind = intent.extras!!.getString("itemKind")
         val startFromBeginning = intent.extras!!.getBoolean("startFromBeginning")
+        val startPositionMs = intent.extras?.getLong("startPositionMs", -1L)?.takeIf { it >= 0L }
 
         viewModel.initializePlayer(
             itemId = itemId,
             itemKind = itemKind ?: "",
             startFromBeginning = startFromBeginning,
+            startPositionMs = startPositionMs,
         )
+        updateProgressBarMarkers()
     }
 
     override fun onUserLeaveHint() {
