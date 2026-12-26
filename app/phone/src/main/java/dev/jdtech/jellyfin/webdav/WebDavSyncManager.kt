@@ -2,6 +2,8 @@ package dev.jdtech.jellyfin.webdav
 
 import android.content.Context
 import dev.jdtech.jellyfin.utils.BookmarkSyncPayload
+import dev.jdtech.jellyfin.utils.MovieRatingStore
+import dev.jdtech.jellyfin.utils.MovieRatingSyncPayload
 import dev.jdtech.jellyfin.utils.VideoBookmarkStore
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -20,6 +22,7 @@ import timber.log.Timber
 
 object WebDavSyncManager {
     private const val BOOKMARKS_REMOTE_FILE = "bookmarks.enc"
+    private const val RATINGS_REMOTE_FILE = "ratings.enc"
     private const val THUMBS_REMOTE_DIR = WebDavClient.THUMBS_SUBDIR
     private const val AUTO_SYNC_DEBOUNCE_MS = 2_000L
     private const val PULL_ON_START_COOLDOWN_MS = 60_000L
@@ -44,6 +47,7 @@ object WebDavSyncManager {
         val appContext = context.applicationContext
         WebDavConfigStore.load(appContext)
         VideoBookmarkStore.onMutated = { ctx -> scheduleAutoSync(ctx) }
+        MovieRatingStore.onMutated = { ctx -> scheduleAutoSync(ctx) }
         initialized = true
     }
 
@@ -151,9 +155,12 @@ object WebDavSyncManager {
                 }
             }
 
+            val ratedMovies = syncRatingsTwoWay(appContext, client, config.passphrase)
+
             val prefix = if (isAuto) "自动同步成功" else "同步成功"
             buildString {
-                append("$prefix：共 ${mergeResult.activeBookmarks.size} 条")
+                append("$prefix：书签 ${mergeResult.activeBookmarks.size} 条")
+                if (ratedMovies > 0) append("，评价 $ratedMovies 部")
                 if (uploadedThumbs > 0) append("，上传 $uploadedThumbs 张图")
                 if (downloadedThumbs > 0) append("，下载 $downloadedThumbs 张图")
                 if (deletedRemoteThumbs > 0) append("，清理 $deletedRemoteThumbs 张远端图")
@@ -198,8 +205,11 @@ object WebDavSyncManager {
                 }
             }
 
+            val ratedMovies = uploadRatingsOnly(appContext, client, config.passphrase)
+
             buildString {
-                append("上传成功：共 ${activeBookmarks.size} 条")
+                append("上传成功：书签 ${activeBookmarks.size} 条")
+                if (ratedMovies > 0) append("，评价 $ratedMovies 部")
                 if (uploadedThumbs > 0) append("，上传 $uploadedThumbs 张图")
                 if (deletedRemoteThumbs > 0) append("，清理 $deletedRemoteThumbs 张远端图")
             }
@@ -212,37 +222,116 @@ object WebDavSyncManager {
         runLocked(context.applicationContext, isAuto) { appContext, config ->
             val client = createClient(config)
             val remoteBytes = client.getBytes(BOOKMARKS_REMOTE_FILE)
-            if (remoteBytes == null) {
-                return@runLocked if (isAuto) "远端暂无同步数据" else "远端暂无 bookmarks.enc 文件"
-            }
-
-            val plain = WebDavCrypto.decryptRemote(remoteBytes, config.passphrase)
-            val remotePayload =
-                json.decodeFromString<BookmarkSyncPayload>(plain.toString(Charsets.UTF_8))
-            val mergeResult = VideoBookmarkStore.mergeRemotePayload(appContext, remotePayload)
-
-            val remoteThumbs = client.listFileNames(THUMBS_REMOTE_DIR)
+            var activeBookmarksCount = 0
             var downloadedThumbs = 0
-            for (bookmark in mergeResult.activeBookmarks) {
-                val remoteName = "${bookmark.id}.enc"
-                val localFile = VideoBookmarkStore.getThumbnailFile(appContext, bookmark.id)
-                if (!localFile.exists() && remoteName in remoteThumbs) {
-                    val remoteThumbBytes = client.getBytes("$THUMBS_REMOTE_DIR/$remoteName")
-                    if (remoteThumbBytes != null) {
-                        val plainThumb =
-                            WebDavCrypto.decryptRemote(remoteThumbBytes, config.passphrase)
-                        VideoBookmarkStore.saveThumbnailBytes(appContext, bookmark.id, plainThumb)
-                        downloadedThumbs++
+
+            if (remoteBytes != null) {
+                val plain = WebDavCrypto.decryptRemote(remoteBytes, config.passphrase)
+                val remotePayload =
+                    json.decodeFromString<BookmarkSyncPayload>(plain.toString(Charsets.UTF_8))
+                val mergeResult = VideoBookmarkStore.mergeRemotePayload(appContext, remotePayload)
+                activeBookmarksCount = mergeResult.activeBookmarks.size
+
+                val remoteThumbs = client.listFileNames(THUMBS_REMOTE_DIR)
+                for (bookmark in mergeResult.activeBookmarks) {
+                    val remoteName = "${bookmark.id}.enc"
+                    val localFile = VideoBookmarkStore.getThumbnailFile(appContext, bookmark.id)
+                    if (!localFile.exists() && remoteName in remoteThumbs) {
+                        val remoteThumbBytes = client.getBytes("$THUMBS_REMOTE_DIR/$remoteName")
+                        if (remoteThumbBytes != null) {
+                            val plainThumb =
+                                WebDavCrypto.decryptRemote(remoteThumbBytes, config.passphrase)
+                            VideoBookmarkStore.saveThumbnailBytes(
+                                appContext,
+                                bookmark.id,
+                                plainThumb,
+                            )
+                            downloadedThumbs++
+                        }
                     }
                 }
             }
 
+            val ratedMovies = pullRatingsOnly(appContext, client, config.passphrase)
+
+            if (remoteBytes == null && ratedMovies == null) {
+                return@runLocked if (isAuto) "远端暂无同步数据" else "远端暂无同步文件"
+            }
+
             val prefix = if (isAuto) "自动拉取成功" else "拉取合并成功"
             buildString {
-                append("$prefix：共 ${mergeResult.activeBookmarks.size} 条")
+                append("$prefix：书签 $activeBookmarksCount 条")
+                if ((ratedMovies ?: 0) > 0) append("，评价 $ratedMovies 部")
                 if (downloadedThumbs > 0) append("，下载 $downloadedThumbs 张图")
             }
         }
+
+    private fun syncRatingsTwoWay(
+        appContext: Context,
+        client: WebDavClient,
+        passphrase: String,
+    ): Int {
+        val remoteBytes = client.getBytes(RATINGS_REMOTE_FILE)
+        val remotePayload =
+            if (remoteBytes != null) {
+                val plain = WebDavCrypto.decryptRemote(remoteBytes, passphrase)
+                json.decodeFromString<MovieRatingSyncPayload>(plain.toString(Charsets.UTF_8))
+            } else {
+                null
+            }
+        val mergeResult =
+            if (remotePayload != null) {
+                MovieRatingStore.mergeRemotePayload(appContext, remotePayload)
+            } else {
+                val local = MovieRatingStore.exportPayload(appContext)
+                MovieRatingStore.mergeRemotePayload(appContext, local)
+            }
+        if (remotePayload == null || mergeResult.needsPush) {
+            if (
+                mergeResult.totalMovies > 0 ||
+                    mergeResult.mergedPayload.deletedIds.isNotEmpty() ||
+                    remotePayload != null
+            ) {
+                val encrypted =
+                    WebDavCrypto.encryptRemote(
+                        json.encodeToString(mergeResult.mergedPayload).toByteArray(Charsets.UTF_8),
+                        passphrase,
+                    )
+                client.putBytes(RATINGS_REMOTE_FILE, encrypted)
+            }
+        }
+        return mergeResult.totalMovies
+    }
+
+    private fun uploadRatingsOnly(
+        appContext: Context,
+        client: WebDavClient,
+        passphrase: String,
+    ): Int {
+        val localPayload = MovieRatingStore.exportPayload(appContext)
+        if (localPayload.ratings.isEmpty() && localPayload.deletedIds.isEmpty()) {
+            return 0
+        }
+        val encrypted =
+            WebDavCrypto.encryptRemote(
+                json.encodeToString(localPayload).toByteArray(Charsets.UTF_8),
+                passphrase,
+            )
+        client.putBytes(RATINGS_REMOTE_FILE, encrypted)
+        return localPayload.ratings.size
+    }
+
+    private fun pullRatingsOnly(
+        appContext: Context,
+        client: WebDavClient,
+        passphrase: String,
+    ): Int? {
+        val remoteBytes = client.getBytes(RATINGS_REMOTE_FILE) ?: return null
+        val plain = WebDavCrypto.decryptRemote(remoteBytes, passphrase)
+        val remotePayload =
+            json.decodeFromString<MovieRatingSyncPayload>(plain.toString(Charsets.UTF_8))
+        return MovieRatingStore.mergeRemotePayload(appContext, remotePayload).totalMovies
+    }
 
     private suspend fun runLocked(
         appContext: Context,

@@ -58,6 +58,7 @@ import dev.jdtech.jellyfin.presentation.film.LibraryScreen
 import dev.jdtech.jellyfin.presentation.film.MediaScreen
 import dev.jdtech.jellyfin.presentation.film.MovieScreen
 import dev.jdtech.jellyfin.presentation.film.PersonScreen
+import dev.jdtech.jellyfin.presentation.film.PersonalRatingsScreen
 import dev.jdtech.jellyfin.presentation.film.SeasonScreen
 import dev.jdtech.jellyfin.presentation.film.ShowScreen
 import dev.jdtech.jellyfin.presentation.settings.AboutScreen
@@ -478,6 +479,7 @@ private fun EntryProviderScope<NavKey>.mainEntries(
             libraryName = key.libraryName,
             libraryType = key.libraryType,
             onItemClick = resumedAction { item -> navigateToItem(navigator, item) },
+            onOpenPersonalRatings = dropUnlessResumed { navigator.navigate(PersonalRatingsRoute) },
             navigateBack = dropUnlessResumed { navigator.goBack() },
         )
     }
@@ -625,6 +627,12 @@ private fun EntryProviderScope<NavKey>.mainEntries(
     entry<AboutRoute> { AboutScreen(navigateBack = dropUnlessResumed { navigator.goBack() }) }
     entry<WebDavSettingsRoute> {
         WebDavSettingsScreen(navigateBack = dropUnlessResumed { navigator.goBack() })
+    }
+    entry<PersonalRatingsRoute> {
+        PersonalRatingsScreen(
+            onMovieClick = resumedAction { movie -> navigateToItem(navigator, movie) },
+            navigateBack = dropUnlessResumed { navigator.goBack() },
+        )
     }
 }
 

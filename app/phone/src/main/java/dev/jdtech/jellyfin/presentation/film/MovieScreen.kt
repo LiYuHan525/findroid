@@ -60,6 +60,7 @@ import dev.jdtech.jellyfin.presentation.film.components.ItemHeader
 import dev.jdtech.jellyfin.presentation.film.components.ItemTopBar
 import dev.jdtech.jellyfin.presentation.film.components.MovieBookmarksRow
 import dev.jdtech.jellyfin.presentation.film.components.MovieCollectionsRow
+import dev.jdtech.jellyfin.presentation.film.components.MovieRatingSection
 import dev.jdtech.jellyfin.presentation.film.components.MovieStillsGallery
 import dev.jdtech.jellyfin.presentation.film.components.MovieTagsSection
 import dev.jdtech.jellyfin.presentation.film.components.OverviewText
@@ -68,6 +69,7 @@ import dev.jdtech.jellyfin.presentation.theme.FindroidTheme
 import dev.jdtech.jellyfin.presentation.theme.spacings
 import dev.jdtech.jellyfin.presentation.utils.LocalOfflineMode
 import dev.jdtech.jellyfin.presentation.utils.rememberSafePadding
+import dev.jdtech.jellyfin.utils.MovieRatingStore
 import dev.jdtech.jellyfin.utils.ObserveAsEvents
 import dev.jdtech.jellyfin.utils.VideoBookmarkStore
 import java.time.format.DateTimeFormatter
@@ -102,6 +104,7 @@ fun MovieScreen(
         when (event) {
             is MovieEvent.Deleted -> {
                 VideoBookmarkStore.deleteAllForItem(context, movieId)
+                MovieRatingStore.deleteAllForItem(context, movieId)
                 state.movie?.let { movie ->
                     if (movie.isDownloaded()) {
                         downloaderViewModel.onAction(DownloaderAction.DeleteDownload(movie))
@@ -310,6 +313,8 @@ private fun MovieScreenLayout(
                             },
                         modifier = Modifier.fillMaxWidth(),
                     )
+                    Spacer(Modifier.height(MaterialTheme.spacings.small))
+                    MovieRatingSection(movieId = movie.id)
                     Spacer(Modifier.height(MaterialTheme.spacings.small))
                     if (state.displayExtraInfo && state.videoMetadata != null) {
                         ExtraInfoText(videoMetadata = state.videoMetadata!!)
