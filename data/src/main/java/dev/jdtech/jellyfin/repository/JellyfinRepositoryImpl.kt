@@ -121,6 +121,14 @@ class JellyfinRepositoryImpl(
                 .toFindroidItem(this@JellyfinRepositoryImpl)
         }
 
+    private val listBadgeFields =
+        listOf(
+            ItemFields.TAGS,
+            ItemFields.GENRES,
+            ItemFields.MEDIA_SOURCES,
+            ItemFields.MEDIA_STREAMS,
+        )
+
     override suspend fun getItems(
         parentId: UUID?,
         includeTypes: List<BaseItemKind>?,
@@ -147,6 +155,7 @@ class JellyfinRepositoryImpl(
                     tags = filter?.selectedTags?.takeIf { it.isNotEmpty() },
                     genres = filter?.selectedGenres?.takeIf { it.isNotEmpty() },
                     minWidth = if (filter?.only4K == true) 3800 else null,
+                    fields = listBadgeFields,
                 )
                 .content
                 .items
@@ -262,6 +271,7 @@ class JellyfinRepositoryImpl(
                     personIds = personIds,
                     includeItemTypes = includeTypes,
                     recursive = recursive,
+                    fields = listBadgeFields,
                 )
                 .content
                 .items
@@ -277,6 +287,7 @@ class JellyfinRepositoryImpl(
                     includeItemTypes =
                         listOf(BaseItemKind.MOVIE, BaseItemKind.SERIES, BaseItemKind.EPISODE),
                     recursive = true,
+                    fields = listBadgeFields,
                 )
                 .content
                 .items
@@ -291,6 +302,7 @@ class JellyfinRepositoryImpl(
                     searchTerm = query,
                     includeItemTypes = listOf(BaseItemKind.MOVIE, BaseItemKind.SERIES),
                     recursive = true,
+                    fields = listBadgeFields,
                 )
                 .content
                 .items
@@ -311,6 +323,7 @@ class JellyfinRepositoryImpl(
                     genres = genre?.let { listOf(it) },
                     includeItemTypes = listOf(BaseItemKind.MOVIE, BaseItemKind.SERIES),
                     recursive = true,
+                    fields = listBadgeFields,
                 )
                 .content
                 .items
@@ -350,6 +363,7 @@ class JellyfinRepositoryImpl(
                     jellyfinApi.userId!!,
                     limit = 12,
                     includeItemTypes = listOf(BaseItemKind.MOVIE, BaseItemKind.EPISODE),
+                    fields = listBadgeFields,
                 )
                 .content
                 .items
@@ -359,7 +373,12 @@ class JellyfinRepositoryImpl(
     override suspend fun getLatestMedia(parentId: UUID): List<FindroidItem> =
         withContext(Dispatchers.IO) {
             jellyfinApi.libraryApi
-                .getLatestMedia(jellyfinApi.userId!!, parentId = parentId, limit = 16)
+                .getLatestMedia(
+                    jellyfinApi.userId!!,
+                    parentId = parentId,
+                    limit = 16,
+                    fields = listBadgeFields,
+                )
                 .content
                 .mapNotNull { it.toFindroidItem(this@JellyfinRepositoryImpl, database) }
         }
