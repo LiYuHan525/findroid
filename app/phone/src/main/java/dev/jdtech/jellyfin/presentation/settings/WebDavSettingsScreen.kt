@@ -170,7 +170,7 @@ fun WebDavSettingsScreen(navigateBack: () -> Unit) {
                             value = serverUrl,
                             onValueChange = { serverUrl = it },
                             label = { Text("WebDAV 服务器地址") },
-                            placeholder = { Text("https://dav.example.com/dav") },
+                            placeholder = { Text(WebDavConfig.DEFAULT_SERVER_URL) },
                             singleLine = true,
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
                             modifier = Modifier.fillMaxWidth(),

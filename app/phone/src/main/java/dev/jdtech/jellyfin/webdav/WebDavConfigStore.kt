@@ -7,7 +7,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
 data class WebDavConfig(
-    val serverUrl: String = "",
+    val serverUrl: String = DEFAULT_SERVER_URL,
     val remoteDir: String = DEFAULT_REMOTE_DIR,
     val username: String = "",
     val password: String = "",
@@ -22,7 +22,8 @@ data class WebDavConfig(
         get() = serverUrl.trim().isNotEmpty() && passphrase.isNotEmpty()
 
     companion object {
-        const val DEFAULT_REMOTE_DIR = "findroid-bookmarks"
+        const val DEFAULT_SERVER_URL = "https://alist.323789.xyz:10443/dav/本地/同步"
+        const val DEFAULT_REMOTE_DIR = "findroid"
     }
 }
 
@@ -56,7 +57,10 @@ object WebDavConfigStore {
             val hasSuccessKey = p.contains(KEY_LAST_SYNC_SUCCESS)
             val loadedConfig =
                 WebDavConfig(
-                    serverUrl = p.getString(KEY_SERVER_URL, "").orEmpty(),
+                    serverUrl =
+                        p.getString(KEY_SERVER_URL, WebDavConfig.DEFAULT_SERVER_URL)
+                            .orEmpty()
+                            .ifBlank { WebDavConfig.DEFAULT_SERVER_URL },
                     remoteDir =
                         p.getString(KEY_REMOTE_DIR, WebDavConfig.DEFAULT_REMOTE_DIR)
                             .orEmpty()
