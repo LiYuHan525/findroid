@@ -38,4 +38,9 @@ class MainActivity : AppCompatActivity() {
             }
         }
     }
+
+    override fun onStart() {
+        super.onStart()
+        dev.jdtech.jellyfin.webdav.WebDavSyncManager.pullOnStartIfEnabled(this)
+    }
 }

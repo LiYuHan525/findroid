@@ -59,3 +59,5 @@ data class FilteredItemsRoute(
 @Serializable data class SettingsFileEditRoute(val filePath: String) : NavKey
 
 @Serializable data object AboutRoute : NavKey
+
+@Serializable data object WebDavSettingsRoute : NavKey

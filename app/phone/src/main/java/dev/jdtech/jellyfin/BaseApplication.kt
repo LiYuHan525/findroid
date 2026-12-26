@@ -71,6 +71,8 @@ class BaseApplication : Application(), Configuration.Provider, SingletonImageLoa
         if (!appPreferences.getValue(appPreferences.mpvMigrated)) {
             scheduleMpvCleanup(workManager)
         }
+
+        dev.jdtech.jellyfin.webdav.WebDavSyncManager.init(this)
     }
 
     @OptIn(ExperimentalCoilApi::class, ExperimentalTime::class)

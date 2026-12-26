@@ -6,13 +6,21 @@ import android.os.Build
 import androidx.annotation.StringRes
 import androidx.appcompat.app.AppCompatDelegate
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.recalculateWindowInsets
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -59,6 +67,7 @@ fun SettingsScreen(
     navigateToServers: () -> Unit,
     navigateToUsers: () -> Unit,
     navigateToAbout: () -> Unit,
+    navigateToWebDavSettings: () -> Unit = {},
     navigateBack: () -> Unit,
     viewModel: SettingsViewModel = hiltViewModel(),
 ) {
@@ -122,6 +131,8 @@ fun SettingsScreen(
     SettingsScreenLayout(
         title = indexes.last(),
         state = state,
+        showWebDavEntry = indexes.lastOrNull() == CoreR.string.title_settings,
+        onWebDavClick = navigateToWebDavSettings,
         onAction = { action ->
             when (action) {
                 is SettingsAction.OnBackClick -> navigateBack()
@@ -139,6 +150,8 @@ fun SettingsScreen(
 private fun SettingsScreenLayout(
     @StringRes title: Int,
     state: SettingsState,
+    showWebDavEntry: Boolean = false,
+    onWebDavClick: () -> Unit = {},
     onAction: (SettingsAction) -> Unit,
 ) {
     val contentPadding = PaddingValues(all = MaterialTheme.spacings.default)
@@ -176,6 +189,51 @@ private fun SettingsScreenLayout(
                     group = group,
                     onAction = onAction,
                     modifier = Modifier.widthIn(max = 640.dp),
+                )
+            }
+            if (showWebDavEntry) {
+                item {
+                    WebDavSettingsEntryCard(
+                        onClick = onWebDavClick,
+                        modifier = Modifier.fillMaxWidth().widthIn(max = 640.dp),
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun WebDavSettingsEntryCard(
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Card(
+        onClick = onClick,
+        modifier = modifier,
+        colors =
+            CardDefaults.cardColors(
+                containerColor = MaterialTheme.colorScheme.surfaceContainer,
+            ),
+    ) {
+        Row(
+            modifier = Modifier.padding(MaterialTheme.spacings.medium),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(
+                painter = painterResource(CoreR.drawable.ic_arrow_down_up),
+                contentDescription = null,
+            )
+            Spacer(modifier = Modifier.width(MaterialTheme.spacings.default))
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = "WebDAV 书签同步",
+                    style = MaterialTheme.typography.titleMedium,
+                )
+                Spacer(modifier = Modifier.height(MaterialTheme.spacings.extraSmall))
+                Text(
+                    text = "加密同步时间点书签与缩略图（自动 / 手动）",
+                    style = MaterialTheme.typography.bodyMedium,
                 )
             }
         }
