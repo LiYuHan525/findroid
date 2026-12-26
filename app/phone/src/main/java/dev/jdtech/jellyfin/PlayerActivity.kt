@@ -44,6 +44,7 @@ import dev.jdtech.jellyfin.presentation.player.PlayerBookmarksDialogFragment
 import dev.jdtech.jellyfin.presentation.player.SpeedSelectionDialogFragment
 import dev.jdtech.jellyfin.presentation.player.TrackSelectionDialogFragment
 import dev.jdtech.jellyfin.settings.domain.AppPreferences
+import dev.jdtech.jellyfin.utils.MovieRatingStore
 import dev.jdtech.jellyfin.utils.PlayerGestureHelper
 import dev.jdtech.jellyfin.utils.PreviewScrubListener
 import dev.jdtech.jellyfin.utils.VideoBookmarkStore
@@ -314,6 +315,26 @@ class PlayerActivity : BasePlayerActivity() {
         }
 
         pipButton.setOnClickListener { pictureInPicture() }
+
+        val rateBadButton = binding.playerView.findViewById<TextView>(R.id.btn_rate_bad)
+        val rateMidButton = binding.playerView.findViewById<TextView>(R.id.btn_rate_mid)
+        val rateGoodButton = binding.playerView.findViewById<TextView>(R.id.btn_rate_good)
+        val rateClickListener: (Int) -> Unit = { score ->
+            val activeId = resolveActiveItemId()
+            if (activeId != null) {
+                val summary = MovieRatingStore.addRating(this, activeId, score)
+                val label = MovieRatingStore.scoreLabel(score)
+                Toast.makeText(
+                        this,
+                        "已评价：$label · 均分 ${summary.averageFormatted} (${summary.count}次)",
+                        Toast.LENGTH_SHORT,
+                    )
+                    .show()
+            }
+        }
+        rateBadButton.setOnClickListener { rateClickListener(MovieRatingStore.SCORE_BAD) }
+        rateMidButton.setOnClickListener { rateClickListener(MovieRatingStore.SCORE_MID) }
+        rateGoodButton.setOnClickListener { rateClickListener(MovieRatingStore.SCORE_GOOD) }
 
         val addBookmarkButton = binding.playerView.findViewById<ImageButton>(R.id.btn_add_bookmark)
         val bookmarksListButton =

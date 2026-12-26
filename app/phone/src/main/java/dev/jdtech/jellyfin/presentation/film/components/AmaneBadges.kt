@@ -14,16 +14,21 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import dev.jdtech.jellyfin.core.R as CoreR
 import dev.jdtech.jellyfin.models.FindroidMovie
 import dev.jdtech.jellyfin.presentation.theme.spacings
+import dev.jdtech.jellyfin.utils.MovieRatingStore
 import java.util.Locale
 import org.jellyfin.sdk.model.api.MediaStreamType
 
@@ -158,10 +163,16 @@ fun AmanePosterBadges(
     movie: FindroidMovie,
     modifier: Modifier = Modifier,
 ) {
+    val context = LocalContext.current
+    LaunchedEffect(context) { MovieRatingStore.ensureLoaded(context) }
+
     val badges =
         remember(movie.id, movie.tags, movie.genres, movie.sources) { extractAmaneBadges(movie) }
     val rating = movie.communityRating?.takeIf { it > 0f }
-    if (badges.isEmpty() && rating == null) return
+    val personalSummaries by MovieRatingStore.summariesByItem.collectAsState()
+    val personalSummary = personalSummaries[movie.id.toString()]
+
+    if (badges.isEmpty() && rating == null && personalSummary == null) return
 
     Column(
         modifier = modifier,
@@ -187,29 +198,56 @@ fun AmanePosterBadges(
                 }
             }
         }
-        if (rating != null) {
+        if (rating != null || personalSummary != null) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(3.dp),
-                modifier =
-                    Modifier.background(
-                            color = Color.Black.copy(alpha = 0.72f),
-                            shape = RoundedCornerShape(4.dp),
-                        )
-                        .padding(horizontal = 5.dp, vertical = 2.dp),
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
             ) {
-                Icon(
-                    painter = painterResource(CoreR.drawable.ic_star),
-                    contentDescription = null,
-                    tint = Color(0xFFF2C94C),
-                    modifier = Modifier.size(11.dp),
-                )
-                Text(
-                    text = String.format(Locale.US, "%.1f", rating),
-                    color = Color.White,
-                    style =
-                        MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
-                )
+                if (rating != null) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(3.dp),
+                        modifier =
+                            Modifier.background(
+                                    color = Color.Black.copy(alpha = 0.72f),
+                                    shape = RoundedCornerShape(4.dp),
+                                )
+                                .padding(horizontal = 5.dp, vertical = 2.dp),
+                    ) {
+                        Icon(
+                            painter = painterResource(CoreR.drawable.ic_star),
+                            contentDescription = null,
+                            tint = Color(0xFFF2C94C),
+                            modifier = Modifier.size(11.dp),
+                        )
+                        Text(
+                            text = String.format(Locale.US, "%.1f", rating),
+                            color = Color.White,
+                            style =
+                                MaterialTheme.typography.labelSmall.copy(
+                                    fontWeight = FontWeight.SemiBold,
+                                ),
+                        )
+                    }
+                }
+                if (personalSummary != null) {
+                    Text(
+                        text = personalSummary.averageFormatted,
+                        color = Color.White,
+                        style =
+                            MaterialTheme.typography.labelSmall.copy(
+                                fontWeight = FontWeight.Bold,
+                            ),
+                        modifier =
+                            Modifier.background(
+                                    color =
+                                        MovieRatingStore.tierColor(personalSummary.average)
+                                            .copy(alpha = 0.92f),
+                                    shape = RoundedCornerShape(4.dp),
+                                )
+                                .padding(horizontal = 5.dp, vertical = 2.dp),
+                    )
+                }
             }
         }
     }

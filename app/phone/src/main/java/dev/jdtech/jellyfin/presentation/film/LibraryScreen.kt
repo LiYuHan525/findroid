@@ -76,6 +76,7 @@ fun LibraryScreen(
     libraryName: String,
     libraryType: CollectionType,
     onItemClick: (item: FindroidItem) -> Unit,
+    onOpenPersonalRatings: () -> Unit = {},
     navigateBack: () -> Unit,
     viewModel: LibraryViewModel = hiltViewModel(),
 ) {
@@ -104,6 +105,7 @@ fun LibraryScreen(
     LibraryScreenLayout(
         libraryName = libraryName,
         state = state,
+        onOpenPersonalRatings = onOpenPersonalRatings,
         onAction = { action ->
             when (action) {
                 is LibraryAction.OnItemClick -> onItemClick(action.item)
@@ -120,6 +122,7 @@ fun LibraryScreen(
 private fun LibraryScreenLayout(
     libraryName: String,
     state: LibraryState,
+    onOpenPersonalRatings: () -> Unit = {},
     onAction: (LibraryAction) -> Unit,
 ) {
     val contentPadding = PaddingValues(all = MaterialTheme.spacings.default)
@@ -148,6 +151,12 @@ private fun LibraryScreenLayout(
                     }
                 },
                 actions = {
+                    IconButton(onClick = onOpenPersonalRatings) {
+                        Icon(
+                            painter = painterResource(CoreR.drawable.ic_star),
+                            contentDescription = "我的评价",
+                        )
+                    }
                     IconButton(onClick = { onAction(LibraryAction.PickRandomItem) }) {
                         Icon(
                             painter = painterResource(CoreR.drawable.ic_sparkles),

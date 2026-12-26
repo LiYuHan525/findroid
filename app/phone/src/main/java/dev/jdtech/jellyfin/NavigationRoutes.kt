@@ -61,3 +61,5 @@ data class FilteredItemsRoute(
 @Serializable data object AboutRoute : NavKey
 
 @Serializable data object WebDavSettingsRoute : NavKey
+
+@Serializable data object PersonalRatingsRoute : NavKey
