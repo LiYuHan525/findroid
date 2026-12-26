@@ -29,10 +29,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalConfiguration
-import androidx.compose.ui.res.stringResource
 import androidx.window.core.layout.WindowSizeClass
 import coil3.compose.AsyncImage
-import dev.jdtech.jellyfin.core.R as CoreR
 import dev.jdtech.jellyfin.presentation.theme.spacings
 import java.util.UUID
 
@@ -131,7 +129,7 @@ fun MovieStillsGallery(
 
     Column(modifier = modifier.fillMaxWidth().padding(contentPadding)) {
         Text(
-            text = stringResource(CoreR.string.stills_count, stillItems.size),
+            text = "剧照 (${stillItems.size})",
             style = MaterialTheme.typography.titleMedium,
         )
         Spacer(Modifier.height(MaterialTheme.spacings.small))
