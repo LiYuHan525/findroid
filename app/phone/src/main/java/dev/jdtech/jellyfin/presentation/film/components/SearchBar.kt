@@ -30,13 +30,11 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 import dev.jdtech.jellyfin.core.R as CoreR
-import dev.jdtech.jellyfin.film.R as FilmR
 import dev.jdtech.jellyfin.film.presentation.search.SearchAction
 import dev.jdtech.jellyfin.film.presentation.search.SearchState
 import dev.jdtech.jellyfin.presentation.theme.spacings
@@ -95,7 +93,7 @@ fun FilmSearchBar(
             },
             placeholder = {
                 Text(
-                    text = stringResource(FilmR.string.search_placeholder),
+                    text = "搜索片名、标签或类型",
                     overflow = TextOverflow.Ellipsis,
                     maxLines = 1,
                 )

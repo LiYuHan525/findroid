@@ -35,6 +35,9 @@ import dev.jdtech.jellyfin.settings.domain.AppPreferences
 import java.io.File
 import java.util.UUID
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.withContext
 import org.jellyfin.sdk.model.api.BaseItemDto
@@ -294,19 +297,141 @@ class JellyfinRepositoryImpl(
                 .mapNotNull { it.toFindroidItem(this@JellyfinRepositoryImpl, database) }
         }
 
+    @Volatile private var cachedGlobalFiltersUserId: UUID? = null
+    @Volatile private var cachedGlobalFiltersAtMs: Long = 0L
+    @Volatile private var cachedGlobalFilters: LibraryFilterOptions = LibraryFilterOptions()
+
+    private suspend fun getGlobalSearchFilters(): LibraryFilterOptions {
+        val userId = jellyfinApi.userId ?: return LibraryFilterOptions()
+        val now = System.currentTimeMillis()
+        if (
+            cachedGlobalFiltersUserId == userId &&
+                now - cachedGlobalFiltersAtMs < 5L * 60L * 1000L &&
+                (cachedGlobalFilters.tags.isNotEmpty() || cachedGlobalFilters.genres.isNotEmpty())
+        ) {
+            return cachedGlobalFilters
+        }
+        return try {
+            val result =
+                jellyfinApi.filterApi
+                    .getQueryFilters(
+                        userId = userId,
+                        includeItemTypes = listOf(BaseItemKind.MOVIE, BaseItemKind.SERIES),
+                    )
+                    .content
+            LibraryFilterOptions(
+                    tags = result.tags.orEmpty(),
+                    genres = result.genres.orEmpty().mapNotNull { it.name },
+                )
+                .also {
+                    cachedGlobalFiltersUserId = userId
+                    cachedGlobalFiltersAtMs = now
+                    cachedGlobalFilters = it
+                }
+        } catch (_: Exception) {
+            cachedGlobalFilters
+        }
+    }
+
+    private fun pickMatchingTerms(terms: List<String>, query: String, maxCount: Int): List<String> {
+        return terms
+            .filter { it.contains(query, ignoreCase = true) }
+            .sortedWith(
+                compareBy<String>(
+                    { !it.equals(query, ignoreCase = true) },
+                    { !it.startsWith(query, ignoreCase = true) },
+                    { it.length },
+                ),
+            )
+            .take(maxCount)
+    }
+
     override suspend fun getSearchItems(query: String): List<FindroidItem> =
         withContext(Dispatchers.IO) {
-            jellyfinApi.libraryApi
-                .getItems(
-                    jellyfinApi.userId!!,
-                    searchTerm = query,
-                    includeItemTypes = listOf(BaseItemKind.MOVIE, BaseItemKind.SERIES),
-                    recursive = true,
-                    fields = listBadgeFields,
-                )
-                .content
-                .items
-                .mapNotNull { it.toFindroidItem(this@JellyfinRepositoryImpl, database) }
+            val trimmed = query.trim()
+            if (trimmed.isEmpty()) return@withContext emptyList()
+            val userId = jellyfinApi.userId!!
+
+            coroutineScope {
+                val titleDeferred = async {
+                    try {
+                        jellyfinApi.libraryApi
+                            .getItems(
+                                userId,
+                                searchTerm = trimmed,
+                                includeItemTypes = listOf(BaseItemKind.MOVIE, BaseItemKind.SERIES),
+                                recursive = true,
+                                fields = listBadgeFields,
+                            )
+                            .content
+                            .items
+                            .mapNotNull { it.toFindroidItem(this@JellyfinRepositoryImpl, database) }
+                    } catch (_: Exception) {
+                        emptyList()
+                    }
+                }
+
+                val filterMatchesDeferred = async {
+                    val globalFilters = getGlobalSearchFilters()
+                    val matchedTags = pickMatchingTerms(globalFilters.tags, trimmed, maxCount = 5)
+                    val matchedGenres =
+                        pickMatchingTerms(globalFilters.genres, trimmed, maxCount = 3)
+
+                    val tagJobs = matchedTags.map { tag ->
+                        async {
+                            try {
+                                jellyfinApi.libraryApi
+                                    .getItems(
+                                        userId,
+                                        tags = listOf(tag),
+                                        includeItemTypes =
+                                            listOf(BaseItemKind.MOVIE, BaseItemKind.SERIES),
+                                        recursive = true,
+                                        limit = 30,
+                                        fields = listBadgeFields,
+                                    )
+                                    .content
+                                    .items
+                                    .mapNotNull {
+                                        it.toFindroidItem(this@JellyfinRepositoryImpl, database)
+                                    }
+                            } catch (_: Exception) {
+                                emptyList()
+                            }
+                        }
+                    }
+
+                    val genreJobs = matchedGenres.map { genre ->
+                        async {
+                            try {
+                                jellyfinApi.libraryApi
+                                    .getItems(
+                                        userId,
+                                        genres = listOf(genre),
+                                        includeItemTypes =
+                                            listOf(BaseItemKind.MOVIE, BaseItemKind.SERIES),
+                                        recursive = true,
+                                        limit = 30,
+                                        fields = listBadgeFields,
+                                    )
+                                    .content
+                                    .items
+                                    .mapNotNull {
+                                        it.toFindroidItem(this@JellyfinRepositoryImpl, database)
+                                    }
+                            } catch (_: Exception) {
+                                emptyList()
+                            }
+                        }
+                    }
+
+                    tagJobs.awaitAll().flatten() + genreJobs.awaitAll().flatten()
+                }
+
+                val titleItems = titleDeferred.await()
+                val filterItems = filterMatchesDeferred.await()
+                (titleItems + filterItems).distinctBy { it.id }
+            }
         }
 
     override suspend fun getItemsByFilter(
