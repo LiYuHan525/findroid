@@ -2,22 +2,29 @@ package dev.jdtech.jellyfin.presentation.film.components
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import dev.jdtech.jellyfin.core.R as CoreR
 import dev.jdtech.jellyfin.models.FindroidMovie
 import dev.jdtech.jellyfin.presentation.theme.spacings
+import java.util.Locale
 import org.jellyfin.sdk.model.api.MediaStreamType
 
 data class AmaneBadge(
@@ -153,24 +160,57 @@ fun AmanePosterBadges(
 ) {
     val badges =
         remember(movie.id, movie.tags, movie.genres, movie.sources) { extractAmaneBadges(movie) }
-    if (badges.isEmpty()) return
+    val rating = movie.communityRating?.takeIf { it > 0f }
+    if (badges.isEmpty() && rating == null) return
 
-    Row(
+    Column(
         modifier = modifier,
-        horizontalArrangement = Arrangement.spacedBy(4.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
-        badges.forEach { badge ->
-            Text(
-                text = badge.label,
-                color = badge.contentColor,
-                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
+        if (badges.isNotEmpty()) {
+            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                badges.forEach { badge ->
+                    Text(
+                        text = badge.label,
+                        color = badge.contentColor,
+                        style =
+                            MaterialTheme.typography.labelSmall.copy(
+                                fontWeight = FontWeight.SemiBold,
+                            ),
+                        modifier =
+                            Modifier.background(
+                                    color = badge.containerColor,
+                                    shape = RoundedCornerShape(4.dp),
+                                )
+                                .padding(horizontal = 5.dp, vertical = 2.dp),
+                    )
+                }
+            }
+        }
+        if (rating != null) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(3.dp),
                 modifier =
                     Modifier.background(
-                            color = badge.containerColor,
+                            color = Color.Black.copy(alpha = 0.72f),
                             shape = RoundedCornerShape(4.dp),
                         )
                         .padding(horizontal = 5.dp, vertical = 2.dp),
-            )
+            ) {
+                Icon(
+                    painter = painterResource(CoreR.drawable.ic_star),
+                    contentDescription = null,
+                    tint = Color(0xFFF2C94C),
+                    modifier = Modifier.size(11.dp),
+                )
+                Text(
+                    text = String.format(Locale.US, "%.1f", rating),
+                    color = Color.White,
+                    style =
+                        MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
+                )
+            }
         }
     }
 }
