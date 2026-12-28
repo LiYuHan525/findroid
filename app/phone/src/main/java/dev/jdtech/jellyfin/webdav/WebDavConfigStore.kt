@@ -22,7 +22,7 @@ data class WebDavConfig(
         get() = serverUrl.trim().isNotEmpty() && passphrase.isNotEmpty()
 
     companion object {
-        const val DEFAULT_REMOTE_DIR = "findroid-bookmarks"
+        const val DEFAULT_REMOTE_DIR = "findroid"
     }
 }
 
