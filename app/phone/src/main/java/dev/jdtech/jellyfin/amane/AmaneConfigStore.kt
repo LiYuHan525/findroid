@@ -99,27 +99,22 @@ object AmaneConfigStore {
                         .readTimeout(15, TimeUnit.SECONDS)
                         .build()
 
+                val healthReq = Request.Builder().url("$baseUrl/api/health").get().build()
+                client.newCall(healthReq).execute().use { healthRes ->
+                    if (!healthRes.isSuccessful) {
+                        throw IOException("连接失败：HTTP ${healthRes.code}")
+                    }
+                }
+
                 val requestBuilder = Request.Builder().url("$baseUrl/api/config").get()
                 if (config.apiToken.isNotBlank()) {
                     requestBuilder.header("Authorization", "Bearer ${config.apiToken.trim()}")
                 }
                 client.newCall(requestBuilder.build()).execute().use { response ->
                     when {
-                        response.isSuccessful -> "连接成功，Amane API 鉴权通过"
+                        response.isSuccessful -> "连接成功，Amane 服务可达且 API 鉴权通过"
                         response.code == 401 || response.code == 403 ->
-                            throw IOException("鉴权失败 (${response.code})：请检查 API Token")
-                        response.code == 404 -> {
-                            // Fallback probe on FastAPI /openapi.json if /api/config path differs
-                            val probeReq =
-                                Request.Builder().url("$baseUrl/openapi.json").get().build()
-                            client.newCall(probeReq).execute().use { probeRes ->
-                                if (probeRes.isSuccessful) {
-                                    "服务可达（HTTP ${probeRes.code}）"
-                                } else {
-                                    throw IOException("连接失败：HTTP ${response.code}")
-                                }
-                            }
-                        }
+                            throw IOException("服务可达，但鉴权失败 (${response.code})：请检查 API Token")
                         else -> throw IOException("连接失败：HTTP ${response.code}")
                     }
                 }

@@ -15,6 +15,7 @@ data class QbConfig(
     val defaultSavePath: String = "",
     val defaultTags: String = "",
     val showInBottomBar: Boolean = true,
+    val autoDupCheck: Boolean = true,
 ) {
     val isConfigured: Boolean
         get() = serverUrl.trim().isNotEmpty()
@@ -29,6 +30,7 @@ object QbConfigStore {
     private const val KEY_DEFAULT_SAVE_PATH = "default_save_path"
     private const val KEY_DEFAULT_TAGS = "default_tags"
     private const val KEY_SHOW_IN_BOTTOM_BAR = "show_in_bottom_bar"
+    private const val KEY_AUTO_DUP_CHECK = "auto_dup_check"
 
     private val lock = Any()
     @Volatile private var loaded = false
@@ -54,6 +56,7 @@ object QbConfigStore {
                     defaultSavePath = p.getString(KEY_DEFAULT_SAVE_PATH, "").orEmpty(),
                     defaultTags = p.getString(KEY_DEFAULT_TAGS, "").orEmpty(),
                     showInBottomBar = p.getBoolean(KEY_SHOW_IN_BOTTOM_BAR, true),
+                    autoDupCheck = p.getBoolean(KEY_AUTO_DUP_CHECK, true),
                 )
             _config.value = loadedConfig
             loaded = true
@@ -70,6 +73,7 @@ object QbConfigStore {
         defaultSavePath: String,
         defaultTags: String,
         showInBottomBar: Boolean,
+        autoDupCheck: Boolean = true,
     ): QbConfig {
         synchronized(lock) {
             val updated =
@@ -81,6 +85,7 @@ object QbConfigStore {
                     defaultSavePath = defaultSavePath.trim(),
                     defaultTags = defaultTags.trim(),
                     showInBottomBar = showInBottomBar,
+                    autoDupCheck = autoDupCheck,
                 )
             prefs(context)
                 .edit()
@@ -91,6 +96,7 @@ object QbConfigStore {
                 .putString(KEY_DEFAULT_SAVE_PATH, updated.defaultSavePath)
                 .putString(KEY_DEFAULT_TAGS, updated.defaultTags)
                 .putBoolean(KEY_SHOW_IN_BOTTOM_BAR, updated.showInBottomBar)
+                .putBoolean(KEY_AUTO_DUP_CHECK, updated.autoDupCheck)
                 .apply()
             _config.value = updated
             loaded = true

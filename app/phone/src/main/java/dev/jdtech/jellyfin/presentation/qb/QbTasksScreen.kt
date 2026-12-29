@@ -2,13 +2,18 @@ package dev.jdtech.jellyfin.presentation.qb
 
 import android.content.ClipboardManager
 import android.content.Context
+import android.content.Intent
+import android.net.Uri
 import android.text.format.Formatter
 import android.widget.Toast
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -51,6 +56,7 @@ import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -64,14 +70,23 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import dev.jdtech.jellyfin.amane.AmaneConfig
+import dev.jdtech.jellyfin.amane.AmaneConfigStore
 import dev.jdtech.jellyfin.core.R as CoreR
 import dev.jdtech.jellyfin.presentation.theme.spacings
+import dev.jdtech.jellyfin.presentation.utils.LocalOfflineMode
+import dev.jdtech.jellyfin.qb.DupCheckResult
+import dev.jdtech.jellyfin.qb.DupHit
+import dev.jdtech.jellyfin.qb.DupSource
 import dev.jdtech.jellyfin.qb.QbClient
 import dev.jdtech.jellyfin.qb.QbConfig
 import dev.jdtech.jellyfin.qb.QbConfigStore
 import dev.jdtech.jellyfin.qb.QbPendingMagnet
 import dev.jdtech.jellyfin.qb.QbTorrent
+import dev.jdtech.jellyfin.qb.ReleaseParser
+import dev.jdtech.jellyfin.qb.VersionDiffStatus
 import java.util.Locale
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -89,12 +104,19 @@ private enum class QbFilter(val label: String) {
 @Composable
 fun QbTasksScreen(
     navigateToSettings: () -> Unit,
+    navigateToMovie: (String) -> Unit = {},
+    dupCheckViewModel: QbDupCheckViewModel = hiltViewModel(),
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    val isOfflineMode = LocalOfflineMode.current
 
-    LaunchedEffect(context) { QbConfigStore.load(context) }
+    LaunchedEffect(context) {
+        QbConfigStore.load(context)
+        AmaneConfigStore.load(context)
+    }
     val config by QbConfigStore.config.collectAsStateWithLifecycle()
+    val amaneConfig by AmaneConfigStore.config.collectAsStateWithLifecycle()
     val pendingMagnet by QbPendingMagnet.pendingUrl.collectAsStateWithLifecycle()
 
     val client = remember(config) { if (config.isConfigured) QbClient(config) else null }
@@ -432,7 +454,23 @@ fun QbTasksScreen(
         QbAddDownloadDialog(
             initialUrls = addDialogInitialUrls,
             config = config,
+            amaneConfig = amaneConfig,
+            isOfflineMode = isOfflineMode,
+            qbTorrents = torrents,
+            dupCheckViewModel = dupCheckViewModel,
             isSubmitting = isSubmittingAdd,
+            onOpenJellyfinMovie = { movieId ->
+                showAddDialog = false
+                addDialogInitialUrls = ""
+                navigateToMovie(movieId)
+            },
+            onOpenAmaneUrl = { url -> openExternalUrl(context, url) },
+            onFocusQbTorrent = { query ->
+                searchQuery = query
+                filter = QbFilter.ALL
+                showAddDialog = false
+                addDialogInitialUrls = ""
+            },
             onConfirm = { urls, category, savePath, tags ->
                 val activeClient = client
                 if (activeClient == null) {
@@ -710,18 +748,110 @@ private fun QbTorrentCard(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun QbAddDownloadDialog(
     initialUrls: String,
     config: QbConfig,
+    amaneConfig: AmaneConfig,
+    isOfflineMode: Boolean,
+    qbTorrents: List<QbTorrent>,
+    dupCheckViewModel: QbDupCheckViewModel,
     isSubmitting: Boolean,
+    onOpenJellyfinMovie: (String) -> Unit,
+    onOpenAmaneUrl: (String) -> Unit,
+    onFocusQbTorrent: (String) -> Unit,
     onConfirm: (urls: String, category: String, savePath: String, tags: String) -> Unit,
     onDismiss: () -> Unit,
 ) {
+    val context = LocalContext.current
     var urls by remember(initialUrls) { mutableStateOf(initialUrls) }
     var category by remember(config) { mutableStateOf(config.defaultCategory) }
     var savePath by remember(config) { mutableStateOf(config.defaultSavePath) }
     var tags by remember(config) { mutableStateOf(config.defaultTags) }
+
+    val parsedReleases =
+        remember(urls) {
+            urls
+                .lineSequence()
+                .map { it.trim() }
+                .filter { it.isNotEmpty() }
+                .map { ReleaseParser.parseUrl(it) }
+                .toList()
+        }
+    val primaryRelease = parsedReleases.firstOrNull()
+    val incomingHashes =
+        remember(parsedReleases) { parsedReleases.mapNotNull { it.infoHash }.toSet() }
+    val incomingTags =
+        remember(parsedReleases) {
+            parsedReleases.flatMap { it.tags }.toCollection(linkedSetOf())
+        }
+    val autoDetectedQuery =
+        remember(primaryRelease) {
+            primaryRelease?.number
+                ?: primaryRelease
+                    ?.displayName
+                    ?.takeIf {
+                        it.isNotBlank() && !it.startsWith("magnet:", ignoreCase = true)
+                    }
+                    ?.take(40)
+                ?: ""
+        }
+
+    var checkQuery by remember(initialUrls) { mutableStateOf(autoDetectedQuery) }
+    var userEditedQuery by remember(initialUrls) { mutableStateOf(false) }
+
+    LaunchedEffect(autoDetectedQuery) {
+        if (!userEditedQuery) {
+            checkQuery = autoDetectedQuery
+        }
+    }
+
+    var isCheckingDup by remember { mutableStateOf(false) }
+    var dupResult by remember { mutableStateOf<DupCheckResult?>(null) }
+    var manualCheckTrigger by remember { mutableIntStateOf(0) }
+    var showDupConfirmDialog by remember { mutableStateOf(false) }
+
+    LaunchedEffect(
+        checkQuery,
+        incomingHashes,
+        incomingTags,
+        config.autoDupCheck,
+        manualCheckTrigger,
+        amaneConfig,
+        isOfflineMode,
+    ) {
+        val shouldCheck = config.autoDupCheck || manualCheckTrigger > 0
+        if (!shouldCheck || (checkQuery.isBlank() && incomingHashes.isEmpty())) {
+            isCheckingDup = false
+            dupResult = null
+            return@LaunchedEffect
+        }
+        isCheckingDup = true
+        if (manualCheckTrigger == 0) {
+            delay(400L)
+        }
+        dupResult =
+            dupCheckViewModel.checkDuplicates(
+                query = checkQuery,
+                incomingHashes = incomingHashes,
+                incomingTags = incomingTags,
+                isOfflineMode = isOfflineMode,
+                amaneConfig = amaneConfig,
+                qbTorrents = qbTorrents,
+            )
+        isCheckingDup = false
+    }
+
+    val handleHitClick: (DupHit) -> Unit = { hit ->
+        when (hit.source) {
+            DupSource.JELLYFIN -> hit.jellyfinMovieId?.let(onOpenJellyfinMovie)
+            DupSource.AMANE ->
+                hit.amaneDetailUrl?.let(onOpenAmaneUrl)
+                    ?: Toast.makeText(context, "该文件尚未关联 Amane 影片详情", Toast.LENGTH_SHORT).show()
+            DupSource.QB -> onFocusQbTorrent(hit.title.take(40))
+        }
+    }
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -737,9 +867,79 @@ private fun QbAddDownloadDialog(
                     label = { Text("磁力链接 / .torrent 链接") },
                     placeholder = { Text("magnet:?xt=urn:btih:...（支持多行）") },
                     minLines = 3,
-                    maxLines = 6,
+                    maxLines = 5,
                     modifier = Modifier.fillMaxWidth(),
                 )
+
+                // Extracted release info & editable dup-check keyword
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    OutlinedTextField(
+                        value = checkQuery,
+                        onValueChange = {
+                            checkQuery = it
+                            userEditedQuery = true
+                        },
+                        label = { Text("查重关键词 / 番号（自动提取）") },
+                        placeholder = { Text("未识别到番号时可手动输入") },
+                        singleLine = true,
+                        modifier = Modifier.weight(1f),
+                    )
+                    IconButton(
+                        onClick = { manualCheckTrigger += 1 },
+                        enabled =
+                            !isCheckingDup &&
+                                (checkQuery.isNotBlank() || incomingHashes.isNotEmpty()),
+                    ) {
+                        Icon(
+                            painter = painterResource(CoreR.drawable.ic_search),
+                            contentDescription = "立即查重",
+                        )
+                    }
+                }
+
+                if (primaryRelease != null && primaryRelease.displayName.isNotBlank()) {
+                    Text(
+                        text = "识别名称：${primaryRelease.displayName}",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+
+                if (incomingTags.isNotEmpty()) {
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        Text(
+                            text = "待下版本：",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.align(Alignment.CenterVertically),
+                        )
+                        incomingTags.forEach { tag ->
+                            SmallTagPill(
+                                text = tag,
+                                containerColor = MaterialTheme.colorScheme.primaryContainer,
+                                contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                            )
+                        }
+                    }
+                }
+
+                DupCheckSummarySection(
+                    isChecking = isCheckingDup,
+                    result = dupResult,
+                    hasInput = checkQuery.isNotBlank() || incomingHashes.isNotEmpty(),
+                    autoEnabled = config.autoDupCheck || manualCheckTrigger > 0,
+                    onHitClick = handleHitClick,
+                )
+
                 OutlinedTextField(
                     value = category,
                     onValueChange = { category = it },
@@ -764,17 +964,278 @@ private fun QbAddDownloadDialog(
             }
         },
         confirmButton = {
+            val hitCount = dupResult?.hits?.size ?: 0
             TextButton(
-                onClick = { onConfirm(urls, category, savePath, tags) },
+                onClick = {
+                    if (hitCount > 0) {
+                        showDupConfirmDialog = true
+                    } else {
+                        onConfirm(urls, category, savePath, tags)
+                    }
+                },
                 enabled = !isSubmitting && urls.isNotBlank(),
             ) {
-                Text(if (isSubmitting) "添加中..." else "添加")
+                Text(
+                    when {
+                        isSubmitting -> "添加中..."
+                        hitCount > 0 -> "添加 ($hitCount 相似)"
+                        else -> "添加"
+                    },
+                )
             }
         },
         dismissButton = {
             TextButton(onClick = onDismiss, enabled = !isSubmitting) { Text("取消") }
         },
     )
+
+    if (showDupConfirmDialog && dupResult != null) {
+        val currentResult = dupResult!!
+        AlertDialog(
+            onDismissRequest = { showDupConfirmDialog = false },
+            title = { Text("检测到已有相似资源 (${currentResult.hits.size})") },
+            text = {
+                Column(
+                    modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Text(
+                        text =
+                            if (incomingTags.isNotEmpty()) {
+                                "待下载识别标签：${incomingTags.joinToString(" · ")}"
+                            } else {
+                                "待下载链接未标明版本标签，请人工核对下方已有资源："
+                            },
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    currentResult.hits.take(6).forEach { hit ->
+                        DupHitCard(hit = hit, onClick = { handleHitClick(hit) })
+                    }
+                }
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        showDupConfirmDialog = false
+                        onConfirm(urls, category, savePath, tags)
+                    },
+                ) {
+                    Text("仍要下载")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showDupConfirmDialog = false }) { Text("取消") }
+            },
+        )
+    }
+}
+
+@Composable
+private fun DupCheckSummarySection(
+    isChecking: Boolean,
+    result: DupCheckResult?,
+    hasInput: Boolean,
+    autoEnabled: Boolean,
+    onHitClick: (DupHit) -> Unit,
+) {
+    when {
+        isChecking -> {
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                CircularProgressIndicator(modifier = Modifier.size(14.dp), strokeWidth = 2.dp)
+                Text(
+                    text = "正在联动查询 Jellyfin / Amane / qB…",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+        !autoEnabled -> {
+            Text(
+                text = "已关闭自动查重，可点击右侧放大镜手动查询",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        !hasInput -> {
+            Text(
+                text = "未从链接中识别到番号，可手动输入查重关键词",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        result == null -> Unit
+        result.hits.isEmpty() -> {
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(
+                    text = "✓ 未在 Jellyfin / Amane / qB 中找到重复",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = Color(0xFF059669),
+                )
+                if (result.sourceErrors.isNotEmpty()) {
+                    Text(
+                        text = "提示：${result.sourceErrors.joinToString("、")}",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+        }
+        else -> {
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text(
+                    text = "发现 ${result.hits.size} 条已有记录（点击可查看详情）：",
+                    style =
+                        MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
+                    color = Color(0xFFD97706),
+                )
+                result.hits.take(4).forEach { hit ->
+                    DupHitCard(hit = hit, onClick = { onHitClick(hit) })
+                }
+                if (result.hits.size > 4) {
+                    Text(
+                        text = "还有 ${result.hits.size - 4} 条相似结果未展开",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                if (result.sourceErrors.isNotEmpty()) {
+                    Text(
+                        text = "提示：${result.sourceErrors.joinToString("、")}",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun DupHitCard(hit: DupHit, onClick: () -> Unit) {
+    val context = LocalContext.current
+    val sourceColor =
+        when (hit.source) {
+            DupSource.JELLYFIN -> Color(0xFF2563EB)
+            DupSource.AMANE -> Color(0xFF7C3AED)
+            DupSource.QB -> Color(0xFF475569)
+        }
+    val diffColor =
+        when (hit.comparison.status) {
+            VersionDiffStatus.UPGRADE -> Color(0xFF059669)
+            VersionDiffStatus.DUPLICATE -> Color(0xFFD97706)
+            VersionDiffStatus.UNKNOWN -> Color(0xFF64748B)
+        }
+
+    Card(
+        modifier = Modifier.fillMaxWidth().clickable(onClick = onClick),
+        colors =
+            CardDefaults.cardColors(
+                containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+            ),
+    ) {
+        Column(
+            modifier = Modifier.padding(8.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                SmallTagPill(
+                    text = hit.source.shortLabel,
+                    containerColor = sourceColor,
+                    contentColor = Color.White,
+                )
+                SmallTagPill(
+                    text = hit.comparison.status.label,
+                    containerColor = diffColor.copy(alpha = 0.16f),
+                    contentColor = diffColor,
+                )
+                hit.statusBadge?.let { badge ->
+                    SmallTagPill(
+                        text = badge,
+                        containerColor = MaterialTheme.colorScheme.secondaryContainer,
+                        contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                    )
+                }
+                Spacer(Modifier.weight(1f))
+                hit.sizeBytes?.let { size ->
+                    Text(
+                        text = Formatter.formatFileSize(context, size),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+            Text(
+                text = hit.title,
+                style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Medium),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            hit.subtitle
+                ?.takeIf { it.isNotBlank() }
+                ?.let { sub ->
+                    Text(
+                        text = sub,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            if (hit.tags.isNotEmpty()) {
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    verticalArrangement = Arrangement.spacedBy(2.dp),
+                ) {
+                    hit.tags.forEach { tag ->
+                        SmallTagPill(
+                            text = tag,
+                            containerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+                            contentColor = MaterialTheme.colorScheme.onSurface,
+                        )
+                    }
+                }
+            }
+            Text(
+                text = hit.comparison.summary,
+                style = MaterialTheme.typography.labelSmall,
+                color = diffColor,
+            )
+        }
+    }
+}
+
+@Composable
+private fun SmallTagPill(
+    text: String,
+    containerColor: Color,
+    contentColor: Color,
+) {
+    Text(
+        text = text,
+        color = contentColor,
+        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Medium),
+        modifier =
+            Modifier.background(color = containerColor, shape = RoundedCornerShape(4.dp))
+                .padding(horizontal = 5.dp, vertical = 1.dp),
+    )
+}
+
+private fun openExternalUrl(context: Context, url: String) {
+    try {
+        val intent = Intent(Intent.ACTION_VIEW, Uri.parse(url))
+        context.startActivity(intent)
+    } catch (_: Exception) {
+        Toast.makeText(context, "无法打开链接：$url", Toast.LENGTH_SHORT).show()
+    }
 }
 
 private fun readMagnetFromClipboard(context: Context): String? {

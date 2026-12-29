@@ -80,6 +80,7 @@ fun QbSettingsScreen(
     var defaultSavePath by remember { mutableStateOf(savedConfig.defaultSavePath) }
     var defaultTags by remember { mutableStateOf(savedConfig.defaultTags) }
     var showInBottomBar by remember { mutableStateOf(savedConfig.showInBottomBar) }
+    var autoDupCheck by remember { mutableStateOf(savedConfig.autoDupCheck) }
     var formInitialized by remember { mutableStateOf(false) }
 
     var showPassword by remember { mutableStateOf(false) }
@@ -94,6 +95,7 @@ fun QbSettingsScreen(
             defaultSavePath = savedConfig.defaultSavePath
             defaultTags = savedConfig.defaultTags
             showInBottomBar = savedConfig.showInBottomBar
+            autoDupCheck = savedConfig.autoDupCheck
             formInitialized = true
         }
     }
@@ -108,6 +110,7 @@ fun QbSettingsScreen(
             defaultSavePath = defaultSavePath,
             defaultTags = defaultTags,
             showInBottomBar = showInBottomBar,
+            autoDupCheck = autoDupCheck,
         )
 
     val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
@@ -260,6 +263,36 @@ fun QbSettingsScreen(
                             checked = showInBottomBar,
                             onCheckedChange = {
                                 showInBottomBar = it
+                                persistCurrentForm()
+                            },
+                        )
+                    }
+                    Row(
+                        modifier =
+                            Modifier.fillMaxWidth()
+                                .padding(
+                                    start = MaterialTheme.spacings.medium,
+                                    end = MaterialTheme.spacings.medium,
+                                    bottom = MaterialTheme.spacings.medium,
+                                ),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "添加下载前自动查重",
+                                style = MaterialTheme.typography.bodyLarge,
+                            )
+                            Text(
+                                text = "自动提取磁链番号，联动查询 Jellyfin / Amane / qB",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                        Spacer(Modifier.width(MaterialTheme.spacings.small))
+                        Switch(
+                            checked = autoDupCheck,
+                            onCheckedChange = {
+                                autoDupCheck = it
                                 persistCurrentForm()
                             },
                         )

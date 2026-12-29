@@ -685,6 +685,8 @@ private fun EntryProviderScope<NavKey>.mainEntries(
     entry<QbTasksRoute> {
         QbTasksScreen(
             navigateToSettings = dropUnlessResumed { navigator.navigate(QbSettingsRoute) },
+            navigateToMovie =
+                resumedAction { movieId -> navigator.navigate(MovieRoute(movieId = movieId)) },
         )
     }
     entry<QbSettingsRoute> {
