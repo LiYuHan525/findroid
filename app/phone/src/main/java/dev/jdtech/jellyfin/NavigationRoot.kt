@@ -21,6 +21,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
@@ -36,6 +37,7 @@ import androidx.navigation3.runtime.rememberNavBackStack
 import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import androidx.navigation3.ui.NavDisplay
 import androidx.window.core.layout.WindowSizeClass
+import dev.jdtech.jellyfin.amane.AmaneConfigStore
 import dev.jdtech.jellyfin.core.R as CoreR
 import dev.jdtech.jellyfin.models.CollectionType
 import dev.jdtech.jellyfin.models.FindroidBoxSet
@@ -48,6 +50,7 @@ import dev.jdtech.jellyfin.models.FindroidSeason
 import dev.jdtech.jellyfin.models.FindroidShow
 import dev.jdtech.jellyfin.navigation.navigateOrReuse
 import dev.jdtech.jellyfin.navigation.resumedAction
+import dev.jdtech.jellyfin.presentation.amane.AmaneScreen
 import dev.jdtech.jellyfin.presentation.film.CollectionScreen
 import dev.jdtech.jellyfin.presentation.film.DownloadsScreen
 import dev.jdtech.jellyfin.presentation.film.EpisodeScreen
@@ -61,7 +64,10 @@ import dev.jdtech.jellyfin.presentation.film.PersonScreen
 import dev.jdtech.jellyfin.presentation.film.PersonalRatingsScreen
 import dev.jdtech.jellyfin.presentation.film.SeasonScreen
 import dev.jdtech.jellyfin.presentation.film.ShowScreen
+import dev.jdtech.jellyfin.presentation.qb.QbTasksScreen
 import dev.jdtech.jellyfin.presentation.settings.AboutScreen
+import dev.jdtech.jellyfin.presentation.settings.AmaneSettingsScreen
+import dev.jdtech.jellyfin.presentation.settings.QbSettingsScreen
 import dev.jdtech.jellyfin.presentation.settings.SettingsFileEditScreen
 import dev.jdtech.jellyfin.presentation.settings.SettingsScreen
 import dev.jdtech.jellyfin.presentation.settings.WebDavSettingsScreen
@@ -73,19 +79,22 @@ import dev.jdtech.jellyfin.presentation.setup.servers.ServersScreen
 import dev.jdtech.jellyfin.presentation.setup.users.UsersScreen
 import dev.jdtech.jellyfin.presentation.setup.welcome.WelcomeScreen
 import dev.jdtech.jellyfin.presentation.utils.LocalOfflineMode
+import dev.jdtech.jellyfin.qb.QbConfigStore
+import dev.jdtech.jellyfin.qb.QbPendingMagnet
 import dev.jdtech.jellyfin.setup.presentation.permission.PermissionAction
 import dev.jdtech.jellyfin.setup.presentation.permission.PermissionViewModel
 import java.util.UUID
 import kotlinx.coroutines.launch
 
-private val TOP_LEVEL_ROUTES = setOf(HomeRoute, MediaRoute, DownloadsRoute)
+private val TOP_LEVEL_ROUTES = setOf(HomeRoute, MediaRoute, QbTasksRoute, AmaneRoute)
 private val GLOBAL_TRANSITION_SPEC = fadeIn(tween(300)) togetherWith fadeOut(tween(300))
 
 data class TabBarItem(
-    @param:StringRes val title: Int,
+    @param:StringRes val title: Int? = null,
     @param:DrawableRes val icon: Int,
     val route: NavKey,
     val enabled: Boolean = true,
+    val labelText: String? = null,
 )
 
 val homeTab =
@@ -96,6 +105,20 @@ val mediaTab =
         title = CoreR.string.title_media,
         icon = CoreR.drawable.ic_library,
         route = MediaRoute,
+    )
+
+val qbTab =
+    TabBarItem(
+        icon = CoreR.drawable.ic_download,
+        route = QbTasksRoute,
+        labelText = "qB",
+    )
+
+val amaneTab =
+    TabBarItem(
+        icon = CoreR.drawable.ic_sparkles,
+        route = AmaneRoute,
+        labelText = "Amane",
     )
 
 val downloadsTab =
@@ -208,12 +231,34 @@ private fun MainNavigation(
     permissionApplicable: Boolean,
 ) {
     val scope = rememberCoroutineScope()
+    val context = LocalContext.current
 
-    val navigationItems =
-        when (isOfflineMode) {
-            false -> listOf(homeTab, mediaTab, downloadsTab)
-            true -> listOf(homeTab, downloadsTab)
+    LaunchedEffect(context) {
+        QbConfigStore.load(context)
+        AmaneConfigStore.load(context)
+    }
+    val qbConfig by QbConfigStore.config.collectAsStateWithLifecycle()
+    val amaneConfig by AmaneConfigStore.config.collectAsStateWithLifecycle()
+    val pendingMagnet by QbPendingMagnet.pendingUrl.collectAsStateWithLifecycle()
+
+    LaunchedEffect(pendingMagnet) {
+        if (!pendingMagnet.isNullOrBlank()) {
+            navigator.navigate(QbTasksRoute)
         }
+    }
+
+    val navigationItems = buildList {
+        add(homeTab)
+        if (!isOfflineMode) {
+            add(mediaTab)
+        }
+        if (qbConfig.showInBottomBar) {
+            add(qbTab)
+        }
+        if (amaneConfig.showInBottomBar) {
+            add(amaneTab)
+        }
+    }
     val tabRoutes = navigationItems.map { it.route }
 
     val topLevelRoute = navigationState.topLevelRoute
@@ -284,11 +329,17 @@ private fun MainNavigation(
                     icon = {
                         Icon(
                             painter = painterResource(item.icon),
-                            contentDescription = stringResource(item.title),
+                            contentDescription =
+                                item.labelText ?: item.title?.let { stringResource(it) }.orEmpty(),
                         )
                     },
                     enabled = item.enabled,
-                    label = { Text(text = stringResource(item.title)) },
+                    label = {
+                        Text(
+                            text =
+                                item.labelText ?: item.title?.let { stringResource(it) }.orEmpty(),
+                        )
+                    },
                 )
             }
         },
@@ -615,6 +666,9 @@ private fun EntryProviderScope<NavKey>.mainEntries(
             navigateToAbout = dropUnlessResumed { navigator.navigate(AboutRoute) },
             navigateToWebDavSettings =
                 dropUnlessResumed { navigator.navigate(WebDavSettingsRoute) },
+            navigateToQbSettings = dropUnlessResumed { navigator.navigate(QbSettingsRoute) },
+            navigateToAmaneSettings = dropUnlessResumed { navigator.navigate(AmaneSettingsRoute) },
+            navigateToDownloads = dropUnlessResumed { navigator.navigate(DownloadsRoute) },
             navigateBack = dropUnlessResumed { navigator.goBack() },
         )
     }
@@ -627,6 +681,25 @@ private fun EntryProviderScope<NavKey>.mainEntries(
     entry<AboutRoute> { AboutScreen(navigateBack = dropUnlessResumed { navigator.goBack() }) }
     entry<WebDavSettingsRoute> {
         WebDavSettingsScreen(navigateBack = dropUnlessResumed { navigator.goBack() })
+    }
+    entry<QbTasksRoute> {
+        QbTasksScreen(
+            navigateToSettings = dropUnlessResumed { navigator.navigate(QbSettingsRoute) },
+        )
+    }
+    entry<QbSettingsRoute> {
+        QbSettingsScreen(
+            navigateToTasks = dropUnlessResumed { navigator.navigate(QbTasksRoute) },
+            navigateBack = dropUnlessResumed { navigator.goBack() },
+        )
+    }
+    entry<AmaneRoute> {
+        AmaneScreen(
+            navigateToSettings = dropUnlessResumed { navigator.navigate(AmaneSettingsRoute) },
+        )
+    }
+    entry<AmaneSettingsRoute> {
+        AmaneSettingsScreen(navigateBack = dropUnlessResumed { navigator.goBack() })
     }
     entry<PersonalRatingsRoute> {
         PersonalRatingsScreen(

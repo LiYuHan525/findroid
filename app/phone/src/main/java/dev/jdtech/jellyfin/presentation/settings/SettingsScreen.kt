@@ -68,6 +68,9 @@ fun SettingsScreen(
     navigateToUsers: () -> Unit,
     navigateToAbout: () -> Unit,
     navigateToWebDavSettings: () -> Unit = {},
+    navigateToQbSettings: () -> Unit = {},
+    navigateToAmaneSettings: () -> Unit = {},
+    navigateToDownloads: () -> Unit = {},
     navigateBack: () -> Unit,
     viewModel: SettingsViewModel = hiltViewModel(),
 ) {
@@ -131,8 +134,11 @@ fun SettingsScreen(
     SettingsScreenLayout(
         title = indexes.last(),
         state = state,
-        showWebDavEntry = indexes.lastOrNull() == CoreR.string.title_settings,
+        showCustomEntries = indexes.lastOrNull() == CoreR.string.title_settings,
         onWebDavClick = navigateToWebDavSettings,
+        onQbClick = navigateToQbSettings,
+        onAmaneClick = navigateToAmaneSettings,
+        onDownloadsClick = navigateToDownloads,
         onAction = { action ->
             when (action) {
                 is SettingsAction.OnBackClick -> navigateBack()
@@ -150,8 +156,11 @@ fun SettingsScreen(
 private fun SettingsScreenLayout(
     @StringRes title: Int,
     state: SettingsState,
-    showWebDavEntry: Boolean = false,
+    showCustomEntries: Boolean = false,
     onWebDavClick: () -> Unit = {},
+    onQbClick: () -> Unit = {},
+    onAmaneClick: () -> Unit = {},
+    onDownloadsClick: () -> Unit = {},
     onAction: (SettingsAction) -> Unit,
 ) {
     val contentPadding = PaddingValues(all = MaterialTheme.spacings.default)
@@ -191,10 +200,40 @@ private fun SettingsScreenLayout(
                     modifier = Modifier.widthIn(max = 640.dp),
                 )
             }
-            if (showWebDavEntry) {
+            if (showCustomEntries) {
                 item {
-                    WebDavSettingsEntryCard(
+                    SettingsEntryCard(
+                        iconRes = CoreR.drawable.ic_arrow_down_up,
+                        title = "WebDAV 书签同步",
+                        description = "加密同步时间点书签与缩略图（自动 / 手动）",
                         onClick = onWebDavClick,
+                        modifier = Modifier.fillMaxWidth().widthIn(max = 640.dp),
+                    )
+                }
+                item {
+                    SettingsEntryCard(
+                        iconRes = CoreR.drawable.ic_download,
+                        title = "qBittorrent 远程下载",
+                        description = "推送磁力链接与查看下载进度",
+                        onClick = onQbClick,
+                        modifier = Modifier.fillMaxWidth().widthIn(max = 640.dp),
+                    )
+                }
+                item {
+                    SettingsEntryCard(
+                        iconRes = CoreR.drawable.ic_sparkles,
+                        title = "Amane 服务",
+                        description = "配置服务地址与底部导航显示",
+                        onClick = onAmaneClick,
+                        modifier = Modifier.fillMaxWidth().widthIn(max = 640.dp),
+                    )
+                }
+                item {
+                    SettingsEntryCard(
+                        iconRes = CoreR.drawable.ic_server,
+                        title = "离线下载",
+                        description = "查看已下载到手机本地的影片",
+                        onClick = onDownloadsClick,
                         modifier = Modifier.fillMaxWidth().widthIn(max = 640.dp),
                     )
                 }
@@ -204,7 +243,10 @@ private fun SettingsScreenLayout(
 }
 
 @Composable
-private fun WebDavSettingsEntryCard(
+private fun SettingsEntryCard(
+    iconRes: Int,
+    title: String,
+    description: String,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -221,18 +263,18 @@ private fun WebDavSettingsEntryCard(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Icon(
-                painter = painterResource(CoreR.drawable.ic_arrow_down_up),
+                painter = painterResource(iconRes),
                 contentDescription = null,
             )
             Spacer(modifier = Modifier.width(MaterialTheme.spacings.default))
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = "WebDAV 书签同步",
+                    text = title,
                     style = MaterialTheme.typography.titleMedium,
                 )
                 Spacer(modifier = Modifier.height(MaterialTheme.spacings.extraSmall))
                 Text(
-                    text = "加密同步时间点书签与缩略图（自动 / 手动）",
+                    text = description,
                     style = MaterialTheme.typography.bodyMedium,
                 )
             }

@@ -1,5 +1,6 @@
 package dev.jdtech.jellyfin
 
+import android.content.Intent
 import android.os.Bundle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -11,6 +12,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dagger.hilt.android.AndroidEntryPoint
 import dev.jdtech.jellyfin.presentation.theme.FindroidTheme
 import dev.jdtech.jellyfin.presentation.utils.LocalOfflineMode
+import dev.jdtech.jellyfin.qb.QbPendingMagnet
 import dev.jdtech.jellyfin.viewmodels.MainViewModel
 
 @AndroidEntryPoint
@@ -19,6 +21,8 @@ class MainActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+
+        handleMagnetIntent(intent)
 
         enableEdgeToEdge()
 
@@ -39,8 +43,23 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        handleMagnetIntent(intent)
+    }
+
     override fun onStart() {
         super.onStart()
         dev.jdtech.jellyfin.webdav.WebDavSyncManager.pullOnStartIfEnabled(this)
+    }
+
+    private fun handleMagnetIntent(intent: Intent?) {
+        if (intent?.action == Intent.ACTION_VIEW) {
+            val uriString = intent.data?.toString()
+            if (uriString?.startsWith("magnet:", ignoreCase = true) == true) {
+                QbPendingMagnet.set(uriString)
+            }
+        }
     }
 }

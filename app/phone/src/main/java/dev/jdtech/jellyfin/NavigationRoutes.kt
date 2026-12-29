@@ -63,3 +63,11 @@ data class FilteredItemsRoute(
 @Serializable data object WebDavSettingsRoute : NavKey
 
 @Serializable data object PersonalRatingsRoute : NavKey
+
+@Serializable data object QbTasksRoute : NavKey
+
+@Serializable data object QbSettingsRoute : NavKey
+
+@Serializable data object AmaneRoute : NavKey
+
+@Serializable data object AmaneSettingsRoute : NavKey
